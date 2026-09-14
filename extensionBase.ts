@@ -164,7 +164,6 @@ export async function activate(context: vscode.ExtensionContext, handleLocal: bo
     // its own undo stack instead of recording them as new forward changes (see #2007).
     // Anything else (including our own programmatic edits) carries no reason and is ignored.
     mh?.vimState.historyTracker.noteNativeUndoRedo(event.reason);
-    }
   });
 
   registerEventListener(
