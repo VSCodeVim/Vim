@@ -123,7 +123,11 @@ export async function activate(context: vscode.ExtensionContext, handleLocal: bo
   registerEventListener(
     context,
     vscode.workspace.onDidChangeConfiguration,
-    async () => {
+    async (event) => {
+      // Settings we mirror from other sections, like `editor.tabSize`, are read when they're used
+      if (!event.affectsConfiguration('vim')) {
+        return;
+      }
       Logger.info('Configuration changed');
       await loadConfiguration();
     },
