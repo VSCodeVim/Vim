@@ -8,9 +8,11 @@ on:
 jobs:
   release:
     runs-on: ubuntu-latest
-    # Creating the GitHub release needs write access
     permissions:
+      # Creating the GitHub release needs write access
       contents: write
+      # Publishing to the VS Code Marketplace authenticates with an OIDC token
+      id-token: write
     steps:
       - name: Checkout VSCodeVim
         uses: actions/checkout@v7
@@ -54,9 +56,7 @@ jobs:
           VSIX_PATH: ${{ steps.build_vsix.outputs.vsix_path }}
 
       - name: Publish to VSCode Extension Marketplace
-        run: pnpm vsce publish --packagePath ${{ steps.build_vsix.outputs.vsix_path }}
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: pnpm vsce publish --oidc --packagePath ${{ steps.build_vsix.outputs.vsix_path }}
 
       - name: Publish to Open VSX Registry
         run: pnpm ovsx publish --packagePath ${{ steps.build_vsix.outputs.vsix_path }}
