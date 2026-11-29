@@ -1,5 +1,43 @@
 # Change Log
 
+## [v1.33.0](https://github.com/vscodevim/vim/tree/v1.33.0) (2026-11-29)
+
+### Added
+
+- Added `vim.tildeop`, which makes `~` behave as an operator (like `g~`) ([@benjaAguilar](https://github.com/benjaAguilar)).
+- Added `:fo[ld]`, `:foldc[lose]`, `:foldo[pen]`, `:foldd[oopen]`, and `:folddoc[losed]` ([@xuhuafeifei](https://github.com/xuhuafeifei)).
+- Added `vim.startInInsertModeSchemes` to automatically start in Insert mode for documents with the given URI schemes ([@astron8t-voyagerx](https://github.com/astron8t-voyagerx)).
+
+### Changed
+
+- VS Code 1.90 or newer is now required ([@J-Fields](https://github.com/J-Fields)).
+- The Visual mode cursor now uses the same text color as VS Code's block cursor, so it stays readable with themes such as Red and Solarized Dark ([@J-Fields](https://github.com/J-Fields)).
+- Typing in the command line is faster, and macros, remaps, and `.` run faster ([@J-Fields](https://github.com/J-Fields)).
+
+### Fixed
+
+- Fixed `a`, `r`, `s`, `~`, and `ga` on characters encoded as surrogate pairs, such as emoji ([@k1832](https://github.com/k1832)).
+- Fixed `.` not repeating insertions consisting only of `<Tab>` ([@cdthompson](https://github.com/cdthompson)).
+- Fixed `<C-o>` followed by `G`, `gg`, `H`, or `L` leaving text selected in Insert mode ([@imeerkhurram](https://github.com/imeerkhurram)).
+- Fixed `:set tw=N` having no effect ([@sferencik](https://github.com/sferencik)).
+- Fixed `:r[ead] {file}` with a relative path, which is now relative to the current file ([@FidelSch](https://github.com/FidelSch)).
+- Fixed `:w` not triggering format on save when the document is not dirty ([@teslae1](https://github.com/teslae1)).
+- Fixed `gf` when using WSL ([@teslae1](https://github.com/teslae1)).
+- Fixed `vim.smartRelativeLine` showing relative line numbers after the extension is disabled ([@Melochaotic](https://github.com/Melochaotic)).
+- Fixed `vim.statusBarColorControl` not coloring prominent status bar items ([@houfeng0923](https://github.com/houfeng0923)).
+- Fixed the cursor position after Visual `C`, `R`, or `S` on a selection ending with a line break ([@J-Fields](https://github.com/J-Fields)).
+- Fixed `dit` on empty tags with multiple cursors ([@J-Fields](https://github.com/J-Fields)).
+- Fixed `gq`, line completion, and the Neovim integration in files with CRLF line endings ([@J-Fields](https://github.com/J-Fields)).
+- Fixed registers sometimes not being saved between sessions ([@J-Fields](https://github.com/J-Fields)).
+- Fixed `\O` in search patterns ([@J-Fields](https://github.com/J-Fields)).
+- Fixed several bugs in expressions ([@J-Fields](https://github.com/J-Fields)).
+  - Fixed parsing of `<=` and `>=`.
+  - Fixed negative indexing, such as `[1, 2, 3][-1]`, and made out-of-range indices in slices and List and Blob functions behave as in Vim.
+  - Comparisons now respect `ignorecase`, `#`, and `?` correctly, and compare values of different types as Vim does (e.g. `[1] == [1.0]` is false).
+  - Blob literals now accept all hex digits.
+  - `mode()` and `visualmode()` can be called without arguments, `tr()` requires three arguments, and `fullcommand()` works.
+- Fixed quotes in strings inside Lists and Dictionaries not being escaped when displayed ([@bardrop](https://github.com/bardrop)).
+
 ## [v1.32.4](https://github.com/vscodevim/vim/tree/v1.32.4) (2025-12-14)
 
 ### Fixed
