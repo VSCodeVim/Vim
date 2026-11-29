@@ -93,7 +93,8 @@ export class TestExtensionContext implements vscode.ExtensionContext {
   secrets!: vscode.SecretStorage;
   extensionUri!: vscode.Uri;
   extensionPath: string = 'inmem:///test';
-  environmentVariableCollection!: vscode.EnvironmentVariableCollection;
+  environmentVariableCollection!: vscode.GlobalEnvironmentVariableCollection;
+  languageModelAccessInformation!: vscode.LanguageModelAccessInformation;
 
   asAbsolutePath(relativePath: string): string {
     return path.resolve(this.extensionPath, relativePath);

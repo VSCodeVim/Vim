@@ -27,7 +27,7 @@
     "url": "https://github.com/VSCodeVim/Vim/issues"
   },
   "engines": {
-    "vscode": "^1.74.0"
+    "vscode": "^1.90.0"
   },
   "categories": [
     "Other",
@@ -1230,7 +1230,7 @@
     "@types/node": "22.20.5",
     "@types/parsimmon": "1.10.9",
     "@types/sinon": "22.0.0",
-    "@types/vscode": "1.74.0",
+    "@types/vscode": "1.90.0",
     "@vscode/test-electron": "3.1.0",
     "@vscode/test-web": "0.0.81",
     "@vscode/vsce": "^4.0.0",
