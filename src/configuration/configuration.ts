@@ -115,7 +115,29 @@ class Configuration implements IConfiguration {
     this.loadListeners.push(listener);
   }
 
+  private pendingLoad: Promise<unknown> = Promise.resolve();
+  private queuedLoad: Promise<ValidatorResults> | undefined;
+
+  /**
+   * Loads and validates the configuration. Loads run one at a time, since validators await and
+   * an overlapping load would interleave with them, e.g. adding plugin default mappings twice.
+   * Callers that ask while a load is waiting to start share it, since it'll read the latest
+   * settings anyway.
+   */
   public async load(): Promise<ValidatorResults> {
+    if (this.queuedLoad) {
+      return this.queuedLoad;
+    }
+    const result = this.pendingLoad.then(async () => {
+      this.queuedLoad = undefined;
+      return this.loadNow();
+    });
+    this.queuedLoad = result;
+    this.pendingLoad = result.catch(() => undefined);
+    return result;
+  }
+
+  private async loadNow(): Promise<ValidatorResults> {
     this._textwidth = undefined;
 
     const vimConfigs: { [key: string]: any } = Globals.isTesting
