@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import * as sinon from 'sinon';
-import vscode, { Position } from 'vscode';
+import * as vscode from 'vscode';
+import { Position } from 'vscode';
 
 import { HistoryTracker, ILocalMark, IMark, isGlobalMark } from '../src/history/historyTracker';
 import { Jump } from '../src/jumps/jump';

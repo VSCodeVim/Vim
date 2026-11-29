@@ -74,6 +74,28 @@ const excludeNodeOnlyModules: esbuild.Plugin = {
   },
 };
 
+/**
+ * Sends every `import ... from 'vscode'` through one shared module. Otherwise each importing module
+ * gets its own `__toESM(require('vscode'))`, which copies all ~400 keys of the API object, and that
+ * adds up to a noticeable share of the extension's load time.
+ */
+const sharedVscodeModule: esbuild.Plugin = {
+  name: 'shared-vscode-module',
+  setup(build) {
+    build.onResolve({ filter: /^vscode$/ }, (args) =>
+      args.namespace === 'vscode-shared'
+        ? { path: 'vscode', external: true }
+        : { path: 'vscode', namespace: 'vscode-shared' },
+    );
+    // No default export, since `export *` doesn't re-export one and adding one would copy the API
+    // object a second time. Use `import * as vscode from 'vscode'` instead.
+    build.onLoad({ filter: /.*/, namespace: 'vscode-shared' }, () => ({
+      contents: "export * from 'vscode';",
+      loader: 'js',
+    }));
+  },
+};
+
 const common: esbuild.BuildOptions = {
   bundle: true,
   format: 'cjs',
@@ -95,7 +117,7 @@ const extensionConfigs: esbuild.BuildOptions[] = [
     alias: {
       platform: './src/platform/node',
     },
-    plugins: [noCircularImports],
+    plugins: [sharedVscodeModule, noCircularImports],
   },
   {
     ...common,
@@ -108,7 +130,7 @@ const extensionConfigs: esbuild.BuildOptions[] = [
       platform: './src/platform/browser',
     },
     inject: ['./build/processShim.js'],
-    plugins: [excludeNodeOnlyModules, noCircularImports],
+    plugins: [sharedVscodeModule, excludeNodeOnlyModules, noCircularImports],
   },
 ];
 
@@ -189,7 +211,7 @@ const testConfigs: esbuild.BuildOptions[] = [
     },
     minify: false,
     sourcemap: true,
-    plugins: [testFiles],
+    plugins: [sharedVscodeModule, testFiles],
   },
   {
     ...common,
