@@ -31,12 +31,9 @@ export class SneakForward extends BaseMovement {
       vimState.lastCommaRepeatableMovement = new SneakBackward(this.keysPressed, true);
     }
 
-    if (this.keysPressed[2] === '\n') {
-      // Single key sneak
-      this.keysPressed[2] = '';
-    }
-
-    const searchString = this.keysPressed[1] + this.keysPressed[2];
+    // A second key of '\n' means a single-key sneak
+    const secondKey = this.keysPressed[2] === '\n' ? '' : this.keysPressed[2];
+    const searchString = this.keysPressed[1] + secondKey;
 
     const document = vimState.document;
     const lineCount = document.lineCount;
@@ -98,12 +95,9 @@ export class SneakBackward extends BaseMovement {
       vimState.lastCommaRepeatableMovement = new SneakForward(this.keysPressed, true);
     }
 
-    if (this.keysPressed[2] === '\n') {
-      // Single key sneak
-      this.keysPressed[2] = '';
-    }
-
-    const searchString = this.keysPressed[1] + this.keysPressed[2];
+    // A second key of '\n' means a single-key sneak
+    const secondKey = this.keysPressed[2] === '\n' ? '' : this.keysPressed[2];
+    const searchString = this.keysPressed[1] + secondKey;
 
     const document = vimState.document;
     for (let i = position.line; i >= 0; --i) {

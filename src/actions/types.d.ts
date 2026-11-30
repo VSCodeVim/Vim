@@ -9,7 +9,7 @@ export interface IBaseAction {
   readonly isJump: boolean;
   readonly createsUndoPoint: boolean;
 
-  keysPressed: string[];
+  keysPressed: readonly string[];
   multicursorIndex: number | undefined;
 
   readonly preservesDesiredColumn: boolean;

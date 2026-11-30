@@ -46,8 +46,7 @@ export abstract class BaseAction implements IBaseAction {
   /**
    * The keys pressed at the time that this action was triggered.
    */
-  // TODO: make readonly
-  public keysPressed: string[] = [];
+  public keysPressed: readonly string[] = [];
 
   private static readonly isSingleNumber: RegExp = /^[0-9]$/;
   private static readonly isSingleAlpha: RegExp = /^[a-zA-Z]$/;

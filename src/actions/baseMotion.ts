@@ -55,7 +55,7 @@ export abstract class BaseMovement extends BaseAction {
 
   protected selectionType = SelectionType.Concatenating;
 
-  constructor(keysPressed?: string[], isRepeat?: boolean) {
+  constructor(keysPressed?: readonly string[], isRepeat?: boolean) {
     super();
 
     if (keysPressed) {
