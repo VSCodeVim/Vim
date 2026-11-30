@@ -16,12 +16,9 @@ import {
 } from '../vimscript/parserUtils';
 import {
   ExecuteNormalTransformation,
-  InsertTextVSCodeTransformation,
   ReplayActions,
   TextTransformations,
   Transformation,
-  areAllSameTransformation,
-  isMultiCursorTextTransformation,
   isTextTransformation,
   overlappingTransformations,
 } from './transformations';
@@ -51,13 +48,7 @@ export async function executeTransformations(
   const textTransformations = transformations.filter((x): x is TextTransformations =>
     isTextTransformation(x),
   );
-  const multicursorTextTransformations: InsertTextVSCodeTransformation[] = transformations.filter(
-    (x): x is InsertTextVSCodeTransformation => isMultiCursorTextTransformation(x),
-  );
-
-  const otherTransformations = transformations.filter(
-    (x) => !isTextTransformation(x) && !isMultiCursorTextTransformation(x),
-  );
+  const otherTransformations = transformations.filter((x) => !isTextTransformation(x));
 
   const accumulatedPositionDifferences: { [key: number]: PositionDiff[] } = {};
 
@@ -74,9 +65,11 @@ export async function executeTransformations(
         break;
       case 'moveCursor':
         break;
-      default:
-        Logger.warn(`Unhandled text transformation type: ${command.type}.`);
+      default: {
+        const unhandled: never = command;
+        Logger.warn(`Unhandled text transformation: ${JSON.stringify(unhandled)}`);
         break;
+      }
     }
 
     if (command.diff) {
@@ -131,30 +124,26 @@ export async function executeTransformations(
     }
   }
 
-  if (multicursorTextTransformations.length > 0) {
-    if (areAllSameTransformation(multicursorTextTransformations)) {
-      /**
-       * Apply the transformation only once instead of to each cursor
-       * if they are all the same.
-       *
-       * This lets VSCode do multicursor snippets, auto braces and
-       * all the usual jazz VSCode does on text insertion.
-       */
-      const { text } = multicursorTextTransformations[0];
-
-      // await vscode.commands.executeCommand('default:type', { text });
-      await TextEditor.insert(vimState.editor, text);
-    } else {
-      Logger.warn(`Unhandled multicursor transformations. Not all transformations are the same!`);
-    }
-  }
-
   for (const transformation of otherTransformations) {
     switch (transformation.type) {
-      case 'insertTextVSCode':
-        await TextEditor.insert(vimState.editor, transformation.text);
-        vimState.cursor = Cursor.fromSelection(vimState.editor.selection);
+      case 'insertTextVSCode': {
+        const { editor } = vimState;
+        if (transformation.text.length === 1) {
+          // Typing it at every selection lets VS Code apply auto-closing
+          // brackets, snippets, etc. at each cursor
+          await TextEditor.insert(editor, transformation.text);
+        } else {
+          // Longer text (e.g. a surrogate pair) is inserted without VS Code's
+          // typing behavior, which would auto-close a "(" inside it
+          await editor.edit((builder) => {
+            for (const sel of editor.selections) {
+              builder.replace(sel, transformation.text);
+            }
+          });
+        }
+        vimState.cursors = editor.selections.map((sel) => Cursor.fromSelection(sel));
         break;
+      }
 
       case 'replayActions':
         await modeHandler.replayActions(transformation);
@@ -241,9 +230,11 @@ export async function executeTransformations(
         await vscode.commands.executeCommand(transformation.command, ...transformation.args);
         break;
 
-      default:
-        Logger.warn(`Unhandled text transformation type: ${transformation.type}.`);
+      default: {
+        const unhandled: never = transformation;
+        Logger.warn(`Unhandled transformation: ${JSON.stringify(unhandled)}`);
         break;
+      }
     }
   }
 

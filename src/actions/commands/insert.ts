@@ -429,6 +429,12 @@ export class TypeInInsertMode extends BaseCommand {
   modes = [Mode.Insert];
   keys = ['<character>'];
 
+  // A single insert types the text at every cursor, which lets VS Code apply
+  // its auto-closing brackets, snippets, etc. at each one.
+  override runsOnceForEveryCursor() {
+    return false;
+  }
+
   public override async exec(position: Position, vimState: VimState): Promise<void> {
     const char = this.keysPressed.at(-1)!;
 
@@ -456,7 +462,6 @@ export class TypeInInsertMode extends BaseCommand {
     vimState.recordedState.transformer.addTransformation({
       type: 'insertTextVSCode',
       text,
-      isMultiCursor: vimState.isMultiCursor,
     });
   }
 

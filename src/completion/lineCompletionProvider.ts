@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 
 import { Position } from 'vscode';
+import { PositionDiff } from '../common/motion/position';
 import { VimState } from '../state/vimState';
 import { TextEditor } from './../textEditor';
 
@@ -153,16 +154,13 @@ export const lineCompletionProvider = {
       return;
     }
 
-    vimState.recordedState.transformer.delete(
+    vimState.recordedState.transformer.replace(
       new vscode.Range(
         TextEditor.getFirstNonWhitespaceCharOnLine(vimState.document, position.line),
         position.getLineEnd(),
       ),
+      selectedCompletion,
+      PositionDiff.endOfLine(),
     );
-
-    vimState.recordedState.transformer.addTransformation({
-      type: 'insertTextVSCode',
-      text: selectedCompletion,
-    });
   },
 };
