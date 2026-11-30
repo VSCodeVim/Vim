@@ -1,7 +1,10 @@
 import * as assert from 'assert';
 
+import * as sinon from 'sinon';
 import * as vscode from 'vscode';
 import { getCompletionsForCurrentLine } from '../../src/completion/lineCompletionProvider';
+import { Mode } from '../../src/mode/mode';
+import { newTest } from '../testSimplifier';
 import { setupWorkspace } from '../testUtils';
 
 suite('Provide line completions', () => {
@@ -31,5 +34,38 @@ suite('Provide line completions', () => {
       2,
     );
     assert.deepStrictEqual(completions, []);
+  });
+});
+
+suite('<C-x><C-l> line completion', () => {
+  let showQuickPick: sinon.SinonStub;
+
+  setup(async () => {
+    await setupWorkspace();
+    // Every test below completes to the `foo1` line
+    // Cast because sinon types the stub from showQuickPick's QuickPickItem overload
+    showQuickPick = (sinon.stub(vscode.window, 'showQuickPick') as sinon.SinonStub).resolves(
+      'foo1',
+    );
+  });
+
+  teardown(() => {
+    showQuickPick.restore();
+  });
+
+  newTest({
+    title: 'Replaces the line, keeping its indentation',
+    start: ['foo1', '  f|o'],
+    keysPressed: 'A<C-x><C-l>',
+    end: ['foo1', '  foo1|'],
+    endMode: Mode.Insert,
+  });
+
+  newTest({
+    title: 'Only changes the primary cursor line with multiple cursors',
+    start: ['foo1', 'f|o', 'ba|r'],
+    keysPressed: 'A<C-x><C-l>',
+    end: ['foo1', 'foo1|', 'bar|'],
+    endMode: Mode.Insert,
   });
 });

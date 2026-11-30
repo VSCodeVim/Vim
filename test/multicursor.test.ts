@@ -1,5 +1,8 @@
+import * as vscode from 'vscode';
+import { Mode } from '../src/mode/mode';
+import { ModeHandlerMap } from '../src/mode/modeHandlerMap';
 import { newTest, newTestSkip } from './testSimplifier';
-import { setupWorkspace } from './testUtils';
+import { assertEqualLines, setupWorkspace } from './testUtils';
 
 suite('Multicursor', () => {
   setup(setupWorkspace);
@@ -88,12 +91,64 @@ suite('Multicursor', () => {
     });
   });
 
+  suite('Insert', () => {
+    newTest({
+      title: 'Typing inserts the text once at each cursor',
+      start: ['|one', '|two', '|three'],
+      keysPressed: 'iab<Esc>',
+      end: ['a|bone', 'a|btwo', 'a|bthree'],
+    });
+
+    newTest({
+      title: 'Typing ( auto-closes the bracket at each cursor',
+      start: ['on|e', 'tw|o'],
+      keysPressed: 'A(',
+      end: ['one(|)', 'two(|)'],
+      endMode: Mode.Insert,
+    });
+
+    test('Typing a surrogate pair sent as two keys inserts it once at each cursor', async () => {
+      // `newTest` splits keys by code point, so it can't send the two halves separately
+      const editor = vscode.window.activeTextEditor!;
+      await editor.edit((builder) => builder.insert(new vscode.Position(0, 0), 'one\none'));
+      editor.selections = [new vscode.Selection(0, 0, 0, 0), new vscode.Selection(1, 0, 1, 0)];
+      ModeHandlerMap.clear();
+      const [modeHandler] = await ModeHandlerMap.getOrCreate(editor);
+
+      await modeHandler.handleMultipleKeyEvents(['i', '\ud83d', '\ude04', '<Esc>']);
+      assertEqualLines(['😄one', '😄one']);
+    });
+  });
+
   suite('Replace', () => {
     newTest({
       title: 'r (Normal mode)',
       start: ['|cat', 'c|at', 'ca|t'],
       keysPressed: 'rX',
       end: ['|Xat', 'c|Xt', 'ca|X'],
+    });
+
+    newTest({
+      title: 'r<CR> (Normal mode) inserts one line break at each cursor',
+      start: ['a|bc', 'd|ef'],
+      keysPressed: 'r\n',
+      end: ['a', '|c', 'd', '|f'],
+    });
+
+    newTest({
+      title: 'r<Tab> (Normal mode) inserts one tab at each cursor',
+      editorOptions: { insertSpaces: false },
+      start: ['a|bc', 'd|ef'],
+      keysPressed: 'r<tab>',
+      end: ['a|\tc', 'd|\tf'],
+    });
+
+    newTest({
+      title: 'R<Tab> inserts one tab at each cursor',
+      editorOptions: { insertSpaces: false },
+      start: ['a|bc', 'd|ef'],
+      keysPressed: 'R<tab><Esc>',
+      end: ['a|\tc', 'd|\tf'],
     });
 
     newTest({

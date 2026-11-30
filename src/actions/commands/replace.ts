@@ -39,22 +39,25 @@ export class ReplaceCharacter extends BaseCommand {
       return;
     }
 
+    // The `tab` command and `insertTextVSCode` act on every selection, so with
+    // multiple cursors only the first cursor to get here queues one
+    const { transformer } = vimState.recordedState;
     if (toReplace === '<tab>') {
-      vimState.recordedState.transformer.delete(new Range(position, endPos));
-      vimState.recordedState.transformer.vscodeCommand('tab');
-      vimState.recordedState.transformer.moveCursor(
-        PositionDiff.offset({ character: -1 }),
-        this.multicursorIndex,
-      );
+      transformer.delete(new Range(position, endPos));
+      if (
+        !transformer.transformations.some((t) => t.type === 'vscodeCommand' && t.command === 'tab')
+      ) {
+        transformer.vscodeCommand('tab');
+      }
+      transformer.moveCursor(PositionDiff.offset({ character: -1 }), this.multicursorIndex);
     } else if (toReplace === '\n') {
       // A newline replacement always inserts exactly one newline (regardless
       // of count prefix) and puts the cursor on the next line.
       // We use `insertTextVSCode` so we get the right indentation
-      vimState.recordedState.transformer.delete(new Range(position, endPos));
-      vimState.recordedState.transformer.addTransformation({
-        type: 'insertTextVSCode',
-        text: '\n',
-      });
+      transformer.delete(new Range(position, endPos));
+      if (!transformer.transformations.some((t) => t.type === 'insertTextVSCode')) {
+        transformer.addTransformation({ type: 'insertTextVSCode', text: '\n' });
+      }
     } else {
       vimState.recordedState.transformer.addTransformation({
         type: 'replaceText',
@@ -313,8 +316,15 @@ class ReplaceInReplaceMode extends BaseCommand {
         PositionDiff.offset({ character: 1 }),
       );
     } else if (char === '<tab>') {
-      vimState.recordedState.transformer.delete(replaceRange);
-      vimState.recordedState.transformer.vscodeCommand('tab');
+      const { transformer } = vimState.recordedState;
+      transformer.delete(replaceRange);
+      // The `tab` command acts on every selection, so with multiple cursors
+      // only the first cursor to get here queues one
+      if (
+        !transformer.transformations.some((t) => t.type === 'vscodeCommand' && t.command === 'tab')
+      ) {
+        transformer.vscodeCommand('tab');
+      }
     } else {
       vimState.recordedState.transformer.insert(position, char);
       before = '';

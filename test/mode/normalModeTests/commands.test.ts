@@ -203,6 +203,14 @@ suite('Mode Normal', () => {
     end: ['abc', '|efg', '12345'],
   });
 
+  newTest({
+    title: "Can handle 'r<Tab>'",
+    editorOptions: { insertSpaces: false },
+    start: ['abc|defg'],
+    keysPressed: 'r<tab>',
+    end: ['abc|\tefg'],
+  });
+
   // `r` only ever inserts one newline, regardless of count prefix
   newTest({
     title: "Can handle '<Count>r\n'",

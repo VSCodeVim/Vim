@@ -683,7 +683,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       if (lastAction instanceof DocumentContentChangeAction) {
         if (!(action instanceof ExitInsertMode)) {
           // TODO: this includes things like <BS>, which it shouldn't
-          lastAction.keysPressed.push(key);
+          lastAction.keysPressed = [...lastAction.keysPressed, key];
         }
 
         if (actionCanBeMergedWithDocumentChange) {
@@ -710,7 +710,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
           const newContentChange = new DocumentContentChangeAction(
             this.vimState.cursorStopPosition,
           );
-          newContentChange.keysPressed.push(key);
+          newContentChange.keysPressed = [key];
           recordedState.actionsRun.push(newContentChange);
           actionToRecord = newContentChange;
         } else {
@@ -1160,7 +1160,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       // Increment numbered registers "1 to "9.
       const keyPressed = Number(actions[0].keysPressed[1]);
       if (!isNaN(keyPressed) && keyPressed > 0 && keyPressed < 9) {
-        actions[0].keysPressed[1] = String(keyPressed + 1);
+        actions[0].keysPressed = [actions[0].keysPressed[0], String(keyPressed + 1)];
       }
     }
     for (let j = 0; j < transformation.count; j++) {

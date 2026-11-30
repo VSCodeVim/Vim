@@ -95,11 +95,6 @@ export interface InsertTextVSCodeTransformation {
   text: string;
 
   /**
-   * Whether this transformation was created in multicursor mode.
-   */
-  isMultiCursor?: boolean;
-
-  /**
    * The index of the cursor that this transformation applies to.
    */
   cursorIndex?: number;
@@ -221,7 +216,6 @@ export type Transformation =
  */
 export type TextTransformations =
   | InsertTextTransformation
-  | InsertTextVSCodeTransformation
   | DeleteTextRangeTransformation
   | MoveCursorTransformation
   | ReplaceTextTransformation;
@@ -233,9 +227,6 @@ export const isTextTransformation = (x: Transformation): x is TextTransformation
     x.type === 'deleteRange' ||
     x.type === 'moveCursor'
   );
-};
-export const isMultiCursorTextTransformation = (x: Transformation): boolean => {
-  return (x.type === 'insertTextVSCode' && x.isMultiCursor) ?? false;
 };
 
 const getRangeFromTextTransformation = (transformation: TextTransformations): Range | undefined => {
@@ -252,10 +243,11 @@ const getRangeFromTextTransformation = (transformation: TextTransformations): Ra
       return transformation.range;
     case 'moveCursor':
       return undefined;
+    default: {
+      const unhandled: never = transformation;
+      throw new Error(`Unhandled text transformation: ${JSON.stringify(unhandled)}`);
+    }
   }
-
-  // eslint-disable-next-line @typescript-eslint/restrict-plus-operands
-  throw new Error('Unhandled text transformation: ' + transformation);
 };
 
 export function overlappingTransformations(
@@ -282,17 +274,6 @@ export function overlappingTransformations(
 
   return undefined;
 }
-
-export const areAllSameTransformation = (transformations: Transformation[]): boolean => {
-  const firstTransformation = transformations[0];
-
-  return transformations.every((t) => {
-    return Object.entries(t).every(([key, value]) => {
-      // TODO: this is all quite janky
-      return (firstTransformation as unknown as Record<string, any>)[key] === value;
-    });
-  });
-};
 
 export function stringify(transformation: Transformation): string {
   if (transformation.type === 'replayActions') {
