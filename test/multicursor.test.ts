@@ -129,6 +129,29 @@ suite('Multicursor', () => {
     });
 
     newTest({
+      title: 'r<CR> (Normal mode) inserts one line break at each cursor',
+      start: ['a|bc', 'd|ef'],
+      keysPressed: 'r\n',
+      end: ['a', '|c', 'd', '|f'],
+    });
+
+    newTest({
+      title: 'r<Tab> (Normal mode) inserts one tab at each cursor',
+      editorOptions: { insertSpaces: false },
+      start: ['a|bc', 'd|ef'],
+      keysPressed: 'r<tab>',
+      end: ['a|\tc', 'd|\tf'],
+    });
+
+    newTest({
+      title: 'R<Tab> inserts one tab at each cursor',
+      editorOptions: { insertSpaces: false },
+      start: ['a|bc', 'd|ef'],
+      keysPressed: 'R<tab><Esc>',
+      end: ['a|\tc', 'd|\tf'],
+    });
+
+    newTest({
       title: 'r (Visual mode)',
       start: ['|cat', 'c|at', 'ca|t'],
       keysPressed: 've' + 'rX',
