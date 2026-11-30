@@ -745,6 +745,14 @@ export class HistoryTracker {
   }
 
   /**
+   * Sets where undoing the next step puts the cursors, instead of where they were when the command
+   * that makes the step started. Has no effect if the next step's cursors are already set.
+   */
+  public setUndoCursors(cursors: readonly Cursor[]): void {
+    this.nextStepCursorsAtStart ??= cursors;
+  }
+
+  /**
    * Tells the HistoryTracker that although the document has changed, we should simply
    * ignore that change. Most often used when the change was itself triggered by
    * the HistoryTracker.
