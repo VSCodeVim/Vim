@@ -965,6 +965,22 @@ suite('Mode Visual', () => {
         'public modes = [ModeName.VisualLine',
       ],
     });
+
+    newTest({
+      title: '* with a count searches for the selection',
+      start: ['|foo bar foo bar foo bar foo bar'],
+      keysPressed: 'vee2*',
+      end: ['foo bar foo bar |foo bar foo bar'],
+      registers: { '/': 'foo bar' },
+    });
+
+    newTest({
+      title: '# with a count searches for the selection',
+      start: ['foo bar foo bar foo |bar foo bar'],
+      keysPressed: 'vee2#',
+      end: ['foo |bar foo bar foo bar foo bar'],
+      registers: { '/': 'bar foo' },
+    });
   });
 
   suite('search works in visual mode', () => {

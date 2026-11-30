@@ -22,12 +22,12 @@ import { IMovement, failedMovement } from '../baseMotion';
  * Search for the word under the cursor; used by [g]* and [g]#
  */
 async function searchCurrentWord(
-  position: Position,
   vimState: VimState,
   direction: SearchDirection,
   isExact: boolean,
+  count: number,
 ): Promise<void> {
-  let currentWord = TextEditor.getWord(vimState.document, position);
+  let currentWord = TextEditor.getWord(vimState.document, vimState.cursor.stop);
 
   if (currentWord) {
     if (/\W/.test(currentWord[0]) || /\W/.test(currentWord[currentWord.length - 1])) {
@@ -44,8 +44,8 @@ async function searchCurrentWord(
     // outside of the currently selected word.
     const searchStartCursorPosition =
       direction === SearchDirection.Backward
-        ? vimState.cursorStopPosition.prevWordStart(vimState.document, { inclusive: true })
-        : vimState.cursorStopPosition;
+        ? vimState.cursor.stop.prevWordStart(vimState.document, { inclusive: true })
+        : vimState.cursor.stop;
 
     await createSearchStateAndMoveToMatch({
       needle: currentWord,
@@ -53,6 +53,7 @@ async function searchCurrentWord(
       direction,
       isExact,
       searchStartCursorPosition,
+      count,
     });
   } else {
     StatusBar.displayError(vimState, VimError.NoStringUnderCursor());
@@ -62,7 +63,11 @@ async function searchCurrentWord(
 /**
  * Search for the word under the cursor; used by [g]* and [g]# in visual mode when `visualstar` is enabled
  */
-async function searchCurrentSelection(vimState: VimState, direction: SearchDirection) {
+async function searchCurrentSelection(
+  vimState: VimState,
+  direction: SearchDirection,
+  count: number,
+) {
   const currentSelection = vimState.document.getText(vimState.editor.selection);
 
   // Go back to Normal mode, otherwise the selection grows to the next match.
@@ -80,6 +85,7 @@ async function searchCurrentSelection(vimState: VimState, direction: SearchDirec
     direction,
     isExact: false,
     searchStartCursorPosition,
+    count,
   });
 }
 
@@ -92,6 +98,8 @@ async function createSearchStateAndMoveToMatch(args: {
   direction: SearchDirection;
   isExact: boolean;
   searchStartCursorPosition: Position;
+  /** Move to the count'th match, staying put if it's past the end of the file without `wrapscan` */
+  count: number;
 }): Promise<void> {
   const { needle, vimState, isExact } = args;
 
@@ -103,12 +111,9 @@ async function createSearchStateAndMoveToMatch(args: {
   const searchString = isExact ? `\\<${escapedNeedle}\\>` : escapedNeedle;
 
   // Start a search for the given term.
-  globalState.searchState = new SearchState(
-    args.direction,
-    vimState.cursorStopPosition,
-    searchString,
-    { ignoreSmartcase: true },
-  );
+  globalState.searchState = new SearchState(args.direction, vimState.cursor.stop, searchString, {
+    ignoreSmartcase: true,
+  });
   Register.setReadonlyRegister('/', globalState.searchState.searchString);
   void SearchCommandLine.addSearchStateToHistory(globalState.searchState);
 
@@ -118,6 +123,8 @@ async function createSearchStateAndMoveToMatch(args: {
   const nextMatch = globalState.searchState.getNextSearchMatchPosition(
     vimState,
     args.searchStartCursorPosition,
+    SearchDirection.Forward,
+    args.count - 1,
   );
   if (nextMatch) {
     vimState.cursorStopPosition = nextMatch.pos;
@@ -137,64 +144,53 @@ async function createSearchStateAndMoveToMatch(args: {
   }
 }
 
-@RegisterAction
-class SearchCurrentWordExactForward extends BaseCommand {
+abstract class SearchCurrentWordCommand extends BaseCommand {
   modes = [Mode.Normal, Mode.Visual, Mode.VisualLine];
+  override actionType = 'motion' as const;
+  override isJump = true;
+
+  protected abstract readonly direction: SearchDirection;
+  /** Match whole words only (`*` and `#`, not `g*` and `g#`); also enables `visualstar` */
+  protected abstract readonly isExact: boolean;
+
+  public override async exec(vimState: VimState): Promise<void> {
+    // A count searches once for the count'th match, so the text to search for comes from where
+    // the cursor started, not from where an intermediate match would land
+    const count = vimState.recordedState.count || 1;
+    if (this.isExact && isVisualMode(vimState.currentMode) && configuration.visualstar) {
+      await searchCurrentSelection(vimState, this.direction, count);
+    } else {
+      await searchCurrentWord(vimState, this.direction, this.isExact, count);
+    }
+  }
+}
+
+@RegisterAction
+class SearchCurrentWordExactForward extends SearchCurrentWordCommand {
   keys = ['*'];
-  override actionType = 'motion' as const;
-  override runsOnceForEachCountPrefix = true;
-  override isJump = true;
-
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    if (isVisualMode(vimState.currentMode) && configuration.visualstar) {
-      await searchCurrentSelection(vimState, SearchDirection.Forward);
-    } else {
-      await searchCurrentWord(position, vimState, SearchDirection.Forward, true);
-    }
-  }
+  protected readonly direction = SearchDirection.Forward;
+  protected readonly isExact = true;
 }
 
 @RegisterAction
-class SearchCurrentWordForward extends BaseCommand {
-  modes = [Mode.Normal, Mode.Visual, Mode.VisualLine];
+class SearchCurrentWordForward extends SearchCurrentWordCommand {
   keys = ['g', '*'];
-  override actionType = 'motion' as const;
-  override runsOnceForEachCountPrefix = true;
-  override isJump = true;
-
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    await searchCurrentWord(position, vimState, SearchDirection.Forward, false);
-  }
+  protected readonly direction = SearchDirection.Forward;
+  protected readonly isExact = false;
 }
 
 @RegisterAction
-class SearchCurrentWordExactBackward extends BaseCommand {
-  modes = [Mode.Normal, Mode.Visual, Mode.VisualLine];
+class SearchCurrentWordExactBackward extends SearchCurrentWordCommand {
   keys = ['#'];
-  override actionType = 'motion' as const;
-  override runsOnceForEachCountPrefix = true;
-  override isJump = true;
-
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    if (isVisualMode(vimState.currentMode) && configuration.visualstar) {
-      await searchCurrentSelection(vimState, SearchDirection.Backward);
-    } else {
-      await searchCurrentWord(position, vimState, SearchDirection.Backward, true);
-    }
-  }
+  protected readonly direction = SearchDirection.Backward;
+  protected readonly isExact = true;
 }
 
 @RegisterAction
-class SearchCurrentWordBackward extends BaseCommand {
-  modes = [Mode.Normal, Mode.Visual, Mode.VisualLine];
+class SearchCurrentWordBackward extends SearchCurrentWordCommand {
   keys = ['g', '#'];
-  override actionType = 'motion' as const;
-  override runsOnceForEachCountPrefix = true;
-  override isJump = true;
-
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    await searchCurrentWord(position, vimState, SearchDirection.Backward, false);
-  }
+  protected readonly direction = SearchDirection.Backward;
+  protected readonly isExact = false;
 }
 
 @RegisterAction
@@ -207,7 +203,7 @@ class SearchForwards extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vimState.setCurrentMode(Mode.SearchInProgressMode);
   }
 }
@@ -222,7 +218,7 @@ class SearchBackwards extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     // TODO: Better VimState API than this...
     await vimState.setModeData({
       mode: Mode.SearchInProgressMode,

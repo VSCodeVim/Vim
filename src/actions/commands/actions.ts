@@ -43,7 +43,7 @@ class DisableExtension extends BaseCommand {
   ];
   keys = [SpecialKeys.ExtensionDisable];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vimState.setCurrentMode(Mode.Disabled);
   }
 }
@@ -53,7 +53,7 @@ class EnableExtension extends BaseCommand {
   modes = [Mode.Disabled];
   keys = [SpecialKeys.ExtensionEnable];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vimState.setCurrentMode(Mode.Normal);
   }
 }
@@ -69,7 +69,7 @@ export class CommandNumber extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const num = parseInt(this.keysPressed[0], 10);
     const operatorCount = vimState.recordedState.operatorCount;
 
@@ -124,7 +124,7 @@ export class CommandRegister extends BaseCommand {
   override name = 'cmd_register';
   override isCompleteAction = false;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const register = this.keysPressed[1];
 
     if (Register.isValidRegister(register)) {
@@ -155,7 +155,7 @@ class CommandEsc extends BaseCommand {
 
   override preservesDesiredColumn = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     if (vimState.currentMode === Mode.Normal) {
       vimState.surround = undefined;
 
@@ -202,7 +202,7 @@ class CommandOverrideCopy extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     let text = '';
 
     if (vimState.currentMode === Mode.Visual) {
@@ -252,7 +252,7 @@ class CommandCmdA extends BaseCommand {
   modes = [Mode.Normal, Mode.Visual, Mode.VisualLine, Mode.VisualBlock];
   keys = ['<D-a>'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.cursorStartPosition = new Position(0, vimState.desiredColumn);
     vimState.cursorStopPosition = new Position(
       vimState.document.lineCount - 1,
@@ -267,10 +267,10 @@ class MarkCommand extends BaseCommand {
   keys = ['m', '<register>'];
   modes = [Mode.Normal];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const markName = this.keysPressed[1];
 
-    vimState.historyTracker.addMark(vimState.document, position, markName);
+    vimState.historyTracker.addMark(vimState.document, vimState.cursor.stop, markName);
   }
 }
 
@@ -282,7 +282,7 @@ class ShowCommandLine extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     let commandLineText: string;
     if (vimState.currentMode === Mode.Normal) {
       if (vimState.recordedState.count) {
@@ -312,7 +312,7 @@ export class ShowCommandHistory extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const cmd = await vscode.window.showQuickPick(ExCommandLine.history.get().slice().reverse(), {
       placeHolder: 'Vim command history',
       ignoreFocusOut: false,
@@ -326,7 +326,7 @@ export class ShowCommandHistory extends BaseCommand {
 }
 
 ExCommandLine.onSearch = async (vimState: VimState) => {
-  void new ShowCommandHistory().exec(vimState.cursorStopPosition, vimState);
+  void new ShowCommandHistory().exec(vimState);
 };
 
 @RegisterAction
@@ -348,7 +348,7 @@ export class ShowSearchHistory extends BaseCommand {
     this.direction = direction;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     if (this.keysPressed.includes('?')) {
       this.direction = SearchDirection.Backward;
     }
@@ -380,7 +380,7 @@ export class ShowSearchHistory extends BaseCommand {
 
 // Register the command to execute on CtrlF.
 SearchCommandLine.onSearch = async (vimState: VimState, direction: SearchDirection) => {
-  return new ShowSearchHistory(direction).exec(vimState.cursorStopPosition, vimState);
+  return new ShowSearchHistory(direction).exec(vimState);
 };
 
 @RegisterAction
@@ -389,7 +389,7 @@ class DotRepeat extends BaseCommand {
   keys = ['.'];
   override createsUndoPoint = true;
 
-  public override async execCount(position: Position, vimState: VimState): Promise<void> {
+  public override async execCount(vimState: VimState): Promise<void> {
     if (globalState.previousFullAction) {
       const count = vimState.recordedState.count || 1;
 
@@ -411,7 +411,7 @@ class RepeatSubstitution extends BaseCommand {
   keys = ['&'];
   override createsUndoPoint = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     // Parsing the command from a string, while not ideal, is currently
     // necessary to make this work with and without neovim integration
     await ExCommandLine.parser.tryParse('s').command.execute(vimState);
@@ -424,7 +424,7 @@ class GoToOtherEndOfHighlightedText extends BaseCommand {
   keys = ['o'];
   override isJump = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     [vimState.cursorStartPosition, vimState.cursorStopPosition] = [
       vimState.cursorStopPosition,
       vimState.cursorStartPosition,
@@ -438,14 +438,14 @@ class GoToOtherSideOfHighlightedText extends BaseCommand {
   keys = ['O'];
   override isJump = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     if (vimState.currentMode === Mode.VisualBlock) {
       [vimState.cursorStartPosition, vimState.cursorStopPosition] = [
         new Position(vimState.cursorStartPosition.line, vimState.cursorStopPosition.character),
         new Position(vimState.cursorStopPosition.line, vimState.cursorStartPosition.character),
       ];
     } else {
-      return new GoToOtherEndOfHighlightedText().exec(position, vimState);
+      return new GoToOtherEndOfHighlightedText().exec(vimState);
     }
   }
 }
@@ -456,14 +456,14 @@ class DeleteToLineEnd extends BaseCommand {
   keys = ['D'];
   override createsUndoPoint = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    if (position.isLineEnd(vimState.document)) {
+  public override async exec(vimState: VimState): Promise<void> {
+    if (vimState.cursor.stop.isLineEnd(vimState.document)) {
       return;
     }
 
     const linesDown = (vimState.recordedState.count || 1) - 1;
-    const start = position;
-    const end = position.getDown(linesDown).getLineEnd().getLeftThroughLineBreaks();
+    const start = vimState.cursor.stop;
+    const end = vimState.cursor.stop.getDown(linesDown).getLineEnd().getLeftThroughLineBreaks();
 
     await new operator.DeleteOperator(this.multicursorIndex).run(vimState, start, end);
   }
@@ -475,10 +475,10 @@ class YankLine extends BaseCommand {
   keys = ['Y'];
   override name = 'yank_full_line';
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const linesDown = (vimState.recordedState.count || 1) - 1;
-    const start = position.getLineBegin();
-    const end = position.getDown(linesDown).getLeft();
+    const start = vimState.cursor.stop.getLineBegin();
+    const end = vimState.cursor.stop.getDown(linesDown).getLeft();
 
     vimState.currentRegisterMode = RegisterMode.LineWise;
 
@@ -492,13 +492,13 @@ class ChangeToLineEnd extends BaseCommand {
   keys = ['C'];
   override runsOnceForEachCountPrefix = false;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const count = vimState.recordedState.count || 1;
 
     await new operator.ChangeOperator(this.multicursorIndex).run(
       vimState,
-      position,
-      position
+      vimState.cursor.stop,
+      vimState.cursor.stop
         .getDown(Math.max(0, count - 1))
         .getLineEnd()
         .getLeft(),
@@ -512,10 +512,10 @@ class ChangeLine extends BaseCommand {
   keys = ['S'];
   override runsOnceForEachCountPrefix = false;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await new operator.ChangeOperator(this.multicursorIndex).runRepeat(
       vimState,
-      position,
+      vimState.cursor.stop,
       vimState.recordedState.count || 1,
     );
   }
@@ -537,9 +537,9 @@ class ActionDeleteChar extends BaseCommand {
   override name = 'delete_char';
   override createsUndoPoint = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     // If line is empty, do nothing
-    if (vimState.document.lineAt(position).text.length === 0) {
+    if (vimState.document.lineAt(vimState.cursor.stop).text.length === 0) {
       return;
     }
 
@@ -547,8 +547,8 @@ class ActionDeleteChar extends BaseCommand {
 
     await new operator.DeleteOperator(this.multicursorIndex).run(
       vimState,
-      position,
-      position.getRight(timesToRepeat - 1).getLeftIfEOL(),
+      vimState.cursor.stop,
+      vimState.cursor.stop.getRight(timesToRepeat - 1).getLeftIfEOL(),
     );
 
     await vimState.setCurrentMode(Mode.Normal);
@@ -563,7 +563,7 @@ class ActionDeleteCharWithDeleteKey extends BaseCommand {
   override runsOnceForEachCountPrefix = true;
   override createsUndoPoint = true;
 
-  public override async execCount(position: Position, vimState: VimState): Promise<void> {
+  public override async execCount(vimState: VimState): Promise<void> {
     // If <del> has a count in front of it, then <del> deletes a character
     // off the count. Therefore, 100<del>x, would apply 'x' 10 times.
     // http://vimdoc.sourceforge.net/htmldoc/change.html#<Del>
@@ -575,7 +575,7 @@ class ActionDeleteCharWithDeleteKey extends BaseCommand {
         vimState.recordedState.count > 0 ? vimState.recordedState.count.toString().split('') : [];
       this.isCompleteAction = false;
     } else {
-      await new ActionDeleteChar().execCount(position, vimState);
+      await new ActionDeleteChar().execCount(vimState);
     }
   }
 }
@@ -587,8 +587,8 @@ class ActionDeleteLastChar extends BaseCommand {
   override name = 'delete_last_char';
   override createsUndoPoint = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    if (position.character === 0) {
+  public override async exec(vimState: VimState): Promise<void> {
+    if (vimState.cursor.stop.character === 0) {
       return;
     }
 
@@ -596,8 +596,8 @@ class ActionDeleteLastChar extends BaseCommand {
 
     await new operator.DeleteOperator(this.multicursorIndex).run(
       vimState,
-      position.getLeft(timesToRepeat),
-      position.getLeft(),
+      vimState.cursor.stop.getLeft(timesToRepeat),
+      vimState.cursor.stop.getLeft(),
     );
   }
 }
@@ -608,7 +608,7 @@ class VisualBlockDelete extends BaseCommand {
   keys = [['d'], ['x'], ['X']];
   override createsUndoPoint = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const lines: string[] = [];
 
     for (const { line, start, end } of TextEditor.iterateLinesInBlock(vimState)) {
@@ -639,7 +639,7 @@ class VisualBlockDeleteToLineEnd extends BaseCommand {
   keys = ['D'];
   override createsUndoPoint = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const lines: string[] = [];
     for (const { start } of TextEditor.iterateLinesInBlock(vimState)) {
       const range = new vscode.Range(start, start.getLineEnd());
@@ -672,7 +672,7 @@ class VisualBlockInsert extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const cursors: Cursor[] = [];
     for (const cursor of vimState.cursors) {
       for (const { line, start } of TextEditor.iterateLinesInBlock(vimState, cursor)) {
@@ -697,7 +697,7 @@ class VisualBlockChange extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const cursors: Cursor[] = [];
     const lines: string[] = [];
     for (const cursor of vimState.cursors) {
@@ -736,7 +736,7 @@ class ActionChangeToEOLInVisualBlockMode extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const cursors: Cursor[] = [];
     for (const cursor of vimState.cursors) {
       for (const { start, end } of TextEditor.iterateLinesInBlock(vimState, cursor)) {
@@ -762,7 +762,7 @@ abstract class ActionGoToInsertVisualLineModeCommand extends BaseCommand {
     selectionEnd: Position,
   ): Cursor;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vimState.setCurrentMode(Mode.Insert);
     vimState.isFakeMultiCursor = true;
 
@@ -855,7 +855,7 @@ class VisualBlockAppend extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const newCursors: Cursor[] = [];
     for (const cursor of vimState.cursors) {
       const [start, end] = sorted(cursor.start, cursor.stop);
@@ -889,7 +889,7 @@ class VisualLineDeleteChar extends BaseCommand {
   keys = ['x'];
   override name = 'delete_char_visual_line_mode';
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const [start, end] = sorted(vimState.cursorStartPosition, vimState.cursorStopPosition);
     await new operator.DeleteOperator(this.multicursorIndex).run(
       vimState,
@@ -904,7 +904,7 @@ class VisualDeleteLine extends BaseCommand {
   modes = [Mode.Visual, Mode.VisualLine];
   keys = ['X'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const [start, end] = sorted(vimState.cursorStartPosition, vimState.cursorStopPosition);
     await new operator.DeleteOperator(this.multicursorIndex).run(
       vimState,
@@ -919,7 +919,7 @@ class VisualChangeLine extends BaseCommand {
   modes = [Mode.Visual, Mode.VisualLine];
   keys = [['C'], ['R']];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const [start, end] = sorted(vimState.cursorStartPosition, vimState.cursorStopPosition);
     await new operator.ChangeOperator(this.multicursorIndex).run(
       vimState,
@@ -944,8 +944,8 @@ class VisualChangeLine_2 extends BaseCommand {
     return !configuration.surround && super.doesActionApply(vimState, keysPressed);
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    await new VisualChangeLine().exec(position, vimState);
+  public override async exec(vimState: VimState): Promise<void> {
+    await new VisualChangeLine().exec(vimState);
   }
 }
 
@@ -954,8 +954,8 @@ class VisualBlockChangeLine extends BaseCommand {
   modes = [Mode.VisualBlock];
   keys = [['R'], ['S']];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    return new VisualChangeLine().exec(position, vimState);
+  public override async exec(vimState: VimState): Promise<void> {
+    return new VisualChangeLine().exec(vimState);
   }
 }
 
@@ -964,11 +964,11 @@ class ChangeChar extends BaseCommand {
   modes = [Mode.Normal];
   keys = ['s'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await new operator.ChangeOperator(this.multicursorIndex).run(
       vimState,
-      position,
-      position.getRight((vimState.recordedState.count || 1) - 1),
+      vimState.cursor.stop,
+      vimState.cursor.stop.getRight((vimState.recordedState.count || 1) - 1),
     );
   }
 
@@ -1016,13 +1016,13 @@ class ToggleCaseAndMoveForward extends BaseCommand {
     return super.doesActionApply(vimState, keysPressed);
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const count = vimState.recordedState.count || 1;
     const range = new vscode.Range(
-      position,
+      vimState.cursor.stop,
       shouldWrapKey(vimState.currentMode, '~')
-        ? position.getOffsetThroughLineBreaks(count)
-        : position.getSurrogateAwareRight(vimState.document, count),
+        ? vimState.cursor.stop.getOffsetThroughLineBreaks(count)
+        : vimState.cursor.stop.getSurrogateAwareRight(vimState.document, count),
     );
 
     vimState.recordedState.transformer.replace(
@@ -1041,9 +1041,12 @@ export class CommandUnicodeName extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const char = vimState.document.getText(
-      new vscode.Range(position, position.getSurrogateAwareRight(vimState.document)),
+      new vscode.Range(
+        vimState.cursor.stop,
+        vimState.cursor.stop.getSurrogateAwareRight(vimState.document),
+      ),
     );
     const charCode = char.codePointAt(0) ?? 0;
     // TODO: Handle charCode > 127 by also including <M-x>
@@ -1062,7 +1065,7 @@ class ShowHover extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vscode.commands.executeCommand('editor.action.showHover');
   }
 }
@@ -1087,7 +1090,7 @@ export class ActionOverrideCmdD extends BaseCommand {
   }
   override runsOnceForEachCountPrefix = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vscode.commands.executeCommand('editor.action.addSelectionToNextFindMatch');
     vimState.cursors = getCursorsAfterSync(vimState.editor);
 
@@ -1108,7 +1111,7 @@ class ActionOverrideCmdDInsert extends BaseCommand {
   }
   override runsOnceForEachCountPrefix = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     // Since editor.action.addSelectionToNextFindMatch uses the selection to
     // determine where to add a word, we need to do a hack and manually set the
     // selections to the word boundaries before we make the api call.
@@ -1146,7 +1149,7 @@ class InsertCursorBelow extends BaseCommand {
   }
   override runsOnceForEachCountPrefix = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.recordedState.transformer.vscodeCommand('editor.action.insertCursorBelow');
   }
 }
@@ -1163,7 +1166,7 @@ class InsertCursorAbove extends BaseCommand {
   }
   override runsOnceForEachCountPrefix = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.recordedState.transformer.vscodeCommand('editor.action.insertCursorAbove');
   }
 }
@@ -1177,7 +1180,7 @@ class ShowFileOutline extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vscode.commands.executeCommand('outline.focus');
   }
 }

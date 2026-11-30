@@ -18,7 +18,8 @@ abstract class IncrementDecrementNumberAction extends BaseCommand {
   abstract offset: number;
   abstract staircase: boolean;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
+    let position = vimState.cursor.stop;
     const ranges = this.getSearchRanges(vimState);
 
     let stepNum = 1;

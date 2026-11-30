@@ -16,7 +16,7 @@ abstract class CommandEditorScroll extends BaseCommand {
   abstract to: EditorScrollDirection;
   abstract by: EditorScrollByUnit;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const timesToRepeat = vimState.recordedState.count || 1;
     const scrolloff = configuration
       .getConfiguration('editor')
@@ -85,7 +85,8 @@ abstract class CommandScrollAndMoveCursor extends BaseCommand {
    */
   protected abstract getNumLines(visibleRanges: readonly vscode.Range[]): number;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
+    const position = vimState.cursor.stop;
     const { visibleRanges } = vimState.editor;
     if (visibleRanges.length === 0) {
       return;
@@ -195,7 +196,7 @@ class CommandCenterScroll extends BaseCommand {
     );
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     // In these modes you want to center on the cursor position
     vimState.editor.revealRange(
       new vscode.Range(vimState.cursorStopPosition, vimState.cursorStopPosition),
@@ -216,7 +217,7 @@ class CommandCenterScrollFirstChar extends BaseCommand {
     );
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     // In these modes you want to center on the cursor position
     // This particular one moves cursor to first non blank char though
     vimState.editor.revealRange(
@@ -246,11 +247,11 @@ class CommandTopScroll extends BaseCommand {
     );
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'revealLine',
       args: {
-        lineNumber: position.line,
+        lineNumber: vimState.cursor.stop.line,
         at: 'top',
       },
     });
@@ -269,13 +270,13 @@ class CommandTopScrollFirstChar extends BaseCommand {
     );
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     // In these modes you want to center on the cursor position
     // This particular one moves cursor to first non blank char though
     vimState.postponedCodeViewChanges.push({
       command: 'revealLine',
       args: {
-        lineNumber: position.line,
+        lineNumber: vimState.cursor.stop.line,
         at: 'top',
       },
     });
@@ -302,11 +303,11 @@ class CommandBottomScroll extends BaseCommand {
     );
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'revealLine',
       args: {
-        lineNumber: position.line,
+        lineNumber: vimState.cursor.stop.line,
         at: 'bottom',
       },
     });
@@ -325,13 +326,13 @@ class CommandBottomScrollFirstChar extends BaseCommand {
     );
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     // In these modes you want to center on the cursor position
     // This particular one moves cursor to first non blank char though
     vimState.postponedCodeViewChanges.push({
       command: 'revealLine',
       args: {
-        lineNumber: position.line,
+        lineNumber: vimState.cursor.stop.line,
         at: 'bottom',
       },
     });

@@ -770,7 +770,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       recordedState = await this.executeMovement(action);
       ranAction = true;
     } else if (action instanceof BaseCommand) {
-      await action.execCount(this.vimState.cursorStopPosition, this.vimState);
+      await action.execCount(this.vimState);
 
       const transformer = this.vimState.recordedState.transformer;
       await executeTransformations(this, transformer.transformations);

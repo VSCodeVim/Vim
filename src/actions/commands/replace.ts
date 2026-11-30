@@ -16,7 +16,7 @@ export class ReplaceCharacter extends BaseCommand {
   override createsUndoPoint = true;
   override runsOnceForEachCountPrefix = false;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const timesToRepeat = vimState.recordedState.count || 1;
     const toReplace = this.keysPressed[1];
 
@@ -29,13 +29,13 @@ export class ReplaceCharacter extends BaseCommand {
       return;
     }
 
-    const endPos = position.getSurrogateAwareRight(vimState.document, timesToRepeat);
+    const endPos = vimState.cursor.stop.getSurrogateAwareRight(vimState.document, timesToRepeat);
 
     // Refuse if fewer than `timesToRepeat` characters remain on the line.
     // `endPos` is codepoint-aware, so count codepoints (not UTF-16 code units)
     // in the spanned range — a surrogate pair counts as a single character.
-    const line = vimState.document.lineAt(position).text;
-    if ([...line.slice(position.character, endPos.character)].length < timesToRepeat) {
+    const line = vimState.document.lineAt(vimState.cursor.stop).text;
+    if ([...line.slice(vimState.cursor.stop.character, endPos.character)].length < timesToRepeat) {
       return;
     }
 
@@ -43,7 +43,7 @@ export class ReplaceCharacter extends BaseCommand {
     // multiple cursors only the first cursor to get here queues one
     const { transformer } = vimState.recordedState;
     if (toReplace === '<tab>') {
-      transformer.delete(new Range(position, endPos));
+      transformer.delete(new Range(vimState.cursor.stop, endPos));
       if (
         !transformer.transformations.some((t) => t.type === 'vscodeCommand' && t.command === 'tab')
       ) {
@@ -54,7 +54,7 @@ export class ReplaceCharacter extends BaseCommand {
       // A newline replacement always inserts exactly one newline (regardless
       // of count prefix) and puts the cursor on the next line.
       // We use `insertTextVSCode` so we get the right indentation
-      transformer.delete(new Range(position, endPos));
+      transformer.delete(new Range(vimState.cursor.stop, endPos));
       if (!transformer.transformations.some((t) => t.type === 'insertTextVSCode')) {
         transformer.addTransformation({ type: 'insertTextVSCode', text: '\n' });
       }
@@ -62,7 +62,7 @@ export class ReplaceCharacter extends BaseCommand {
       vimState.recordedState.transformer.addTransformation({
         type: 'replaceText',
         text: toReplace.repeat(timesToRepeat),
-        range: new Range(position, endPos),
+        range: new Range(vimState.cursor.stop, endPos),
         diff: PositionDiff.offset({ character: timesToRepeat - 1 }),
         manuallySetCursorPositions:
           vimState.dotCommandStatus === DotCommandStatus.Executing ? true : undefined,
@@ -77,7 +77,7 @@ class ReplaceCharacterVisual extends BaseCommand {
   keys = ['r', '<character>'];
   override createsUndoPoint = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     let toInsert = this.keysPressed[1];
 
     if (toInsert === '<tab>') {
@@ -154,7 +154,7 @@ class ReplaceCharacterVisualBlock extends BaseCommand {
   keys = ['r', '<character>'];
   override createsUndoPoint = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     let toInsert = this.keysPressed[1];
 
     if (toInsert === '<tab>') {
@@ -192,7 +192,7 @@ export class EnterReplaceMode extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vimState.setCurrentMode(Mode.Replace);
   }
 }
@@ -202,7 +202,7 @@ class ExitReplaceMode extends BaseCommand {
   modes = [Mode.Replace];
   keys = [['<Esc>'], ['<C-c>'], ['<C-[>']];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     if (vimState.modeData.mode !== Mode.Replace) {
       throw new Error(`Unexpected mode ${vimState.modeData.mode} in ExitReplaceMode`);
     }
@@ -219,7 +219,7 @@ class ExitReplaceMode extends BaseCommand {
         .join('')
         .repeat(timesToRepeat - 1);
       vimState.recordedState.transformer.replace(
-        new Range(position, position.getRight(newText.length)),
+        new Range(vimState.cursor.stop, vimState.cursor.stop.getRight(newText.length)),
         newText,
       );
     } else {
@@ -237,7 +237,7 @@ class ReplaceModeToInsertMode extends BaseCommand {
   modes = [Mode.Replace];
   keys = ['<Insert>'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vimState.setCurrentMode(Mode.Insert);
   }
 }
@@ -247,7 +247,8 @@ class BackspaceInReplaceMode extends BaseCommand {
   modes = [Mode.Replace];
   keys = [['<BS>'], ['<S-BS>'], ['<C-BS>'], ['<C-h>']];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
+    const position = vimState.cursor.stop;
     if (vimState.modeData.mode !== Mode.Replace) {
       throw new Error(`Unexpected mode ${vimState.modeData.mode} in BackspaceInReplaceMode`);
     }
@@ -287,7 +288,7 @@ class DeleteInReplaceMode extends BaseCommand {
   modes = [Mode.Replace];
   keys = ['<Del>'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.recordedState.transformer.vscodeCommand('deleteRight');
   }
 }
@@ -298,7 +299,7 @@ class ReplaceInReplaceMode extends BaseCommand {
   keys = ['<character>'];
   override createsUndoPoint = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     if (vimState.modeData.mode !== Mode.Replace) {
       throw new Error(`Unexpected mode ${vimState.modeData.mode} in ReplaceInReplaceMode`);
     }
@@ -306,10 +307,10 @@ class ReplaceInReplaceMode extends BaseCommand {
     const char = this.keysPressed[0];
     const isNewLineOrTab = char === '\n' || char === '<tab>';
 
-    const replaceRange = new Range(position, position.getRight());
+    const replaceRange = new Range(vimState.cursor.stop, vimState.cursor.stop.getRight());
 
     let before = vimState.document.getText(replaceRange);
-    if (!position.isLineEnd(vimState.document) && !isNewLineOrTab) {
+    if (!vimState.cursor.stop.isLineEnd(vimState.document) && !isNewLineOrTab) {
       vimState.recordedState.transformer.replace(
         replaceRange,
         char,
@@ -326,7 +327,7 @@ class ReplaceInReplaceMode extends BaseCommand {
         transformer.vscodeCommand('tab');
       }
     } else {
-      vimState.recordedState.transformer.insert(position, char);
+      vimState.recordedState.transformer.insert(vimState.cursor.stop, char);
       before = '';
     }
 
@@ -342,7 +343,7 @@ class CreateUndoPoint extends BaseCommand {
   modes = [Mode.Replace];
   keys = ['<C-g>', 'u'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.historyTracker.addChange(true);
     vimState.historyTracker.finishCurrentStep();
   }

@@ -19,7 +19,7 @@ abstract class CommandFold extends BaseCommand {
     );
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const timesToRepeat = vimState.recordedState.count || 1;
     const args =
       this.direction !== undefined
@@ -99,7 +99,8 @@ class RemoveFold extends BaseCommand {
   keys = ['z', 'd'];
   readonly commandName = 'editor.removeManualFoldingRanges';
 
-  override async exec(position: Position, vimState: VimState): Promise<void> {
+  override async exec(vimState: VimState): Promise<void> {
+    const position = vimState.cursor.stop;
     await vscode.commands.executeCommand(this.commandName);
 
     vimState.cursors = [
