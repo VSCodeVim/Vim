@@ -16,7 +16,6 @@ import { Mode } from './../../mode/mode';
 import { Register, RegisterMode } from './../../register/register';
 import { TextEditor } from './../../textEditor';
 import { BaseCommand, RegisterAction } from './../base';
-import { CommandNumber } from './actions';
 import { DefaultDigraphs } from './digraphs';
 import { DocumentContentChangeAction } from './documentChange';
 import { EnterReplaceMode } from './replace';
@@ -45,23 +44,6 @@ abstract class EnterInsertMode extends BaseCommand {
 @RegisterAction
 export class Insert extends EnterInsertMode {
   keys = [['i'], ['<Insert>']];
-
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Only allow this command to be prefixed with a count or nothing, no other
-    // actions or operators before
-    let previousActionsNumbers = true;
-    for (const prevAction of vimState.recordedState.actionsRun) {
-      if (!(prevAction instanceof CommandNumber)) {
-        previousActionsNumbers = false;
-        break;
-      }
-    }
-
-    if (vimState.recordedState.actionsRun.length === 0 || previousActionsNumbers) {
-      return super.couldActionApply(vimState, keysPressed);
-    }
-    return false;
-  }
 }
 
 @RegisterAction
@@ -70,15 +52,6 @@ export class Append extends EnterInsertMode {
 
   protected override insertPosition(position: Position, vimState: VimState): Position {
     return position.getSurrogateAwareRight(vimState.document);
-  }
-
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Only allow this command to be prefixed with a count or nothing, no other actions or operators before
-    if (!vimState.recordedState.actionsRun.every((action) => action instanceof CommandNumber)) {
-      return false;
-    }
-
-    return super.couldActionApply(vimState, keysPressed);
   }
 }
 

@@ -454,6 +454,34 @@ suite('Mode Insert', () => {
   });
 
   newTest({
+    title: 'Can perform insert command prefixed with register',
+    start: ['te|st'],
+    keysPressed: '"ai_<Esc>',
+    end: ['te|_st'],
+  });
+
+  newTest({
+    title: 'Can perform append command prefixed with register',
+    start: ['te|st'],
+    keysPressed: '"aa=<Esc>',
+    end: ['tes|=t'],
+  });
+
+  newTest({
+    title: 'Can perform insert command prefixed with count and register',
+    start: ['te|st'],
+    keysPressed: '2"ai_<Esc>',
+    end: ['te_|_st'],
+  });
+
+  newTest({
+    title: 'Can perform append command prefixed with register and count',
+    start: ['te|st'],
+    keysPressed: '"a2a=<Esc>',
+    end: ['tes=|=t'],
+  });
+
+  newTest({
     title: 'Can perform insert at start of line command prefixed with count',
     start: ['tes|t'],
     keysPressed: '2I_<Esc>',
