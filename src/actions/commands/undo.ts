@@ -35,6 +35,7 @@ class UndoOnLine extends BaseCommand {
 export class Redo extends BaseCommand {
   modes = [Mode.Normal];
   keys = ['<C-r>'];
+  override runsOnceForEachCountPrefix = true;
   override runsOnceForEveryCursor() {
     return false;
   }
