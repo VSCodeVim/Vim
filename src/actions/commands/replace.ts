@@ -267,7 +267,6 @@ class BackspaceInReplaceMode extends BaseCommand {
       const { before } = changes.pop()!;
       if (before === '') {
         // We've gone beyond the originally existing text; just backspace.
-        // TODO: should this use a 'deleteLeft' transformation?
         vimState.recordedState.transformer.delete(
           new Range(position.getLeftThroughLineBreaks(), position),
         );

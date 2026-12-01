@@ -130,7 +130,7 @@ export class CommandRegister extends BaseCommand {
     if (Register.isValidRegister(register)) {
       vimState.recordedState.registerName = register;
     } else {
-      // TODO: Changing isCompleteAction here is maybe a bit janky - should it be a function?
+      // Invalid register: abort the pending command, as Vim does.
       this.isCompleteAction = true;
     }
   }
@@ -168,7 +168,8 @@ class CommandEsc extends BaseCommand {
         await Promise.allSettled([
           vscode.commands.executeCommand('closeReferenceSearchEditor'),
           vscode.commands.executeCommand('closeMarkersNavigation'),
-          // TODO: closeDirtyDiff renamed to closeQuickDiff (see microsoft/vscode#235601)
+          // TODO: closeDirtyDiff was renamed to closeQuickDiff in VS Code 1.97
+          // (microsoft/vscode#235601); drop it once engines.vscode is >= 1.97.
           vscode.commands.executeCommand('closeDirtyDiff'),
           vscode.commands.executeCommand('closeQuickDiff'),
           vscode.commands.executeCommand('editor.action.inlineSuggest.hide'),
@@ -294,12 +295,10 @@ class ShowCommandLine extends BaseCommand {
       commandLineText = "'<,'>";
     }
 
-    const previousMode = vimState.currentMode;
-    await vimState.setCurrentMode(Mode.CommandlineInProgress);
-    // TODO: Change or supplement `setCurrentMode` API so this isn't necessary
-    if (vimState.modeData.mode === Mode.CommandlineInProgress) {
-      vimState.modeData.commandLine = new ExCommandLine(commandLineText, previousMode);
-    }
+    await vimState.setModeData({
+      mode: Mode.CommandlineInProgress,
+      commandLine: new ExCommandLine(commandLineText, vimState.currentMode),
+    });
   }
 }
 

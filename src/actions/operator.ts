@@ -282,12 +282,10 @@ class FilterOperator extends BaseOperator {
       vimState.cursors = [...vimState.cursorsInitialState];
     }
 
-    const previousMode = vimState.currentMode;
-    await vimState.setCurrentMode(Mode.CommandlineInProgress);
-    // TODO: Change or supplement `setCurrentMode` API so this isn't necessary
-    if (vimState.modeData.mode === Mode.CommandlineInProgress) {
-      vimState.modeData.commandLine = new ExCommandLine(commandLineText, previousMode);
-    }
+    await vimState.setModeData({
+      mode: Mode.CommandlineInProgress,
+      commandLine: new ExCommandLine(commandLineText, vimState.currentMode),
+    });
   }
 }
 

@@ -223,7 +223,6 @@ class SearchBackwards extends BaseCommand {
   }
 
   public override async exec(position: Position, vimState: VimState): Promise<void> {
-    // TODO: Better VimState API than this...
     await vimState.setModeData({
       mode: Mode.SearchInProgressMode,
       commandLine: new SearchCommandLine(vimState, '', SearchDirection.Backward),

@@ -506,7 +506,6 @@ export class Remapper implements IRemapper {
 
           if (commandString.slice(0, 1) === ':') {
             // Check if this is a vim command by looking for :
-            // TODO: Parse once & cache?
             const result = exCommandParser.parse(commandString);
             if (result.status) {
               if (result.value.lineRange) {

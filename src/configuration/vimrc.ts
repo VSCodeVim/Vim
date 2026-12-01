@@ -98,7 +98,6 @@ export class VimrcImpl {
                 .getConfiguration('vim', resource)
                 .update('vimrc.path', newVimrc.fsPath, true);
               await vscode.workspace.openTextDocument(newVimrc);
-              // TODO: add some sample remaps/settings in here?
               await vscode.window.showTextDocument(newVimrc);
             }
           }
