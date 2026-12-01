@@ -13,6 +13,28 @@ suite('Mode Visual Line', () => {
     endMode: Mode.VisualLine,
   });
 
+  newTest({
+    title: 'o moves the cursor, and the selection direction, to the other end',
+    start: ['a|bc', 'def', 'ghi', 'jkl'],
+    steps: [
+      {
+        keysPressed: 'Vjj',
+        end: ['a[bc', 'def', 'g|h]i', 'jkl'],
+        endMode: Mode.VisualLine,
+      },
+      {
+        keysPressed: 'o',
+        end: ['a[|bc', 'def', 'gh]i', 'jkl'],
+        endMode: Mode.VisualLine,
+      },
+      {
+        keysPressed: 'o',
+        end: ['a[bc', 'def', 'g|h]i', 'jkl'],
+        endMode: Mode.VisualLine,
+      },
+    ],
+  });
+
   suite('Arrow keys work perfectly in Visual Line Mode', () => {
     newTest({
       title: 'Can handle <up> key',

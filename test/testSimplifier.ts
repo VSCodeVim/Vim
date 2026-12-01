@@ -304,7 +304,11 @@ class DocState {
           : new vscode.Selection(anchor, charAfter(lines, active)),
       ];
     } else if (mode === Mode.VisualLine) {
-      return [new vscode.Selection(first.line, 0, last.line, lines[last.line].length)];
+      return [
+        active.isBefore(anchor)
+          ? new vscode.Selection(anchor.line, lines[anchor.line].length, active.line, 0)
+          : new vscode.Selection(anchor.line, 0, active.line, lines[active.line].length),
+      ];
     } else if (mode === Mode.VisualBlock) {
       const left = Math.min(anchor.character, active.character);
       const right = Math.max(anchor.character, active.character) + 1;
