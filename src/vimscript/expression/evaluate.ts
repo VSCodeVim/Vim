@@ -1428,11 +1428,8 @@ export class EvaluationContext {
               seq.items = newItems;
             }
             return list(newItems);
-          case 'dictionary':
-          // TODO
-          // case 'blob':
-          // TODO
-          // eslint-disable-next-line no-fallthrough
+          // TODO: case 'dictionary':
+          // TODO: case 'blob':
           default:
             throw VimError.ArgumentOfMapMustBeAListDictionaryOrBlob();
         }

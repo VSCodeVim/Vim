@@ -211,8 +211,7 @@ class CommandSurroundDeleteSurround extends CommandSurround {
     // for derived class, support ds2X
     if (this.keysHasCnt) {
       const cntKey = this.keysPressed[this.keysPressed.length - 2];
-      // eslint-disable-next-line radix
-      vimState.recordedState.count = parseInt(cntKey, undefined);
+      vimState.recordedState.count = parseInt(cntKey, 10);
     }
 
     // for this operator, we set surround state and execute for each cursor one at a time
@@ -256,8 +255,7 @@ class CommandSurroundChangeSurround extends CommandSurround {
     // for derived class, support ds2X
     if (this.keysHasCnt) {
       const cntKey = this.keysPressed[this.keysPressed.length - 2];
-      // eslint-disable-next-line radix
-      vimState.recordedState.count = parseInt(cntKey, undefined);
+      vimState.recordedState.count = parseInt(cntKey, 10);
     }
 
     // reset surround state when run for first cursor
