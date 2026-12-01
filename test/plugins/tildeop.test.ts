@@ -33,6 +33,13 @@ suite('tildeop plugin', () => {
   });
 
   newTest({
+    title: '~ cancels a pending operator when tildeop = true',
+    start: ['|abc def ghi'],
+    keysPressed: 'd~w',
+    end: ['abc |def ghi'],
+  });
+
+  newTest({
     title: 'g~~ toggles whole line',
     start: ['argentina ro|cks!'],
     keysPressed: 'g~~',

@@ -1,10 +1,9 @@
 import { Position } from 'vscode';
 import { Cursor } from '../common/motion/cursor';
 import { isLiteralMode, unmapLiteral } from '../configuration/langmap';
-import { Notation } from '../configuration/notation';
-import { configuration } from './../configuration/configuration';
 import { Mode } from './../mode/mode';
 import { VimState } from './../state/vimState';
+import { KeyTrie, keyMatchesToken, keySequences } from './keyTrie';
 import { ActionType, IBaseAction } from './types';
 
 export abstract class BaseAction implements IBaseAction {
@@ -40,6 +39,10 @@ export abstract class BaseAction implements IBaseAction {
 
   /**
    * The sequence of keys you use to trigger the action, or a list of such sequences.
+   *
+   * Actions are looked up by these keys, so `isEnabled` or an override of `doesActionApply`
+   * or `couldActionApply` can reject keys listed here but can't accept others (repeated
+   * operators like `dd` are the one exception, handled in `getRelevantAction`).
    */
   public abstract keys: readonly string[] | readonly string[][];
 
@@ -47,10 +50,6 @@ export abstract class BaseAction implements IBaseAction {
    * The keys pressed at the time that this action was triggered.
    */
   public keysPressed: readonly string[] = [];
-
-  private static readonly isSingleNumber: RegExp = /^[0-9]$/;
-  private static readonly isSingleAlpha: RegExp = /^[a-zA-Z]$/;
-  private static readonly isMacroRegister: RegExp = /^[0-9a-zA-Z]$/;
 
   /**
    * Is this action valid in the current Vim state?
@@ -85,8 +84,7 @@ export abstract class BaseAction implements IBaseAction {
       return false;
     }
 
-    const keys2D = BaseAction.is2DArray(this.keys) ? this.keys : [this.keys];
-    const keysSlice = keys2D.map((x) => x.slice(0, keysPressed.length));
+    const keysSlice = keySequences(this.keys).map((x) => x.slice(0, keysPressed.length));
     if (!BaseAction.CompareKeypressSequence(keysSlice, keysPressed)) {
       return false;
     }
@@ -107,52 +105,15 @@ export abstract class BaseAction implements IBaseAction {
     one: readonly string[] | readonly string[][],
     two: readonly string[],
   ): boolean {
-    if (BaseAction.is2DArray(one)) {
-      for (const sequence of one) {
-        if (BaseAction.CompareKeypressSequence(sequence, two)) {
-          return true;
-        }
-      }
-
-      return false;
-    }
-
-    if (one.length !== two.length) {
-      return false;
-    }
-
-    for (let i = 0, j = 0; i < one.length; i++, j++) {
-      const left = one[i];
-      const right = two[j];
-
-      if (left === right && right !== configuration.leader) {
-        continue;
-      } else if (left === '<any>') {
-        continue;
-      } else if (left === '<leader>' && right === configuration.leader) {
-        continue;
-      } else if (left === '<number>' && this.isSingleNumber.test(right)) {
-        continue;
-      } else if (left === '<alpha>' && this.isSingleAlpha.test(right)) {
-        continue;
-      } else if (left === '<macro>' && this.isMacroRegister.test(right)) {
-        continue;
-      } else if (['<character>', '<register>'].includes(left) && !Notation.IsControlKey(right)) {
-        continue;
-      } else {
-        return false;
-      }
-    }
-
-    return true;
+    return keySequences(one).some(
+      (sequence) =>
+        sequence.length === two.length &&
+        sequence.every((token, i) => keyMatchesToken(token, two[i])),
+    );
   }
 
   public toString(): string {
     return this.keys.join('');
-  }
-
-  private static is2DArray<T>(x: readonly T[] | readonly T[][]): x is readonly T[][] {
-    return Array.isArray(x[0]);
   }
 }
 
@@ -237,10 +198,20 @@ export enum KeypressState {
   NoPossibleMatch,
 }
 
+type ActionConstructor = new () => BaseAction;
+
+interface RegisteredAction {
+  /** Registration order; when several actions match, the first one registered wins */
+  readonly order: number;
+  readonly construct: ActionConstructor;
+}
+
 /**
- * Every Vim action will be added here with the @RegisterAction decorator.
+ * Every Vim action is added to these with the @RegisterAction decorator: one key trie
+ * per mode the action runs in.
  */
-const actionMap = new Map<Mode, Array<new () => BaseAction>>();
+const actionTries = new Map<Mode, KeyTrie<RegisteredAction>>();
+const registeredActions = new Map<ActionConstructor, RegisteredAction>();
 
 /**
  * Gets the action that should be triggered given a key sequence.
@@ -256,40 +227,71 @@ export function getRelevantAction(
   keysPressed: string[],
   vimState: VimState,
 ): BaseAction | KeypressState {
-  const possibleActionsForMode = actionMap.get(vimState.currentMode) ?? [];
+  const matches = actionTries.get(vimState.currentMode)?.lookup(keysPressed);
+  if (matches === undefined) {
+    return KeypressState.NoPossibleMatch;
+  }
 
-  let hasPotentialMatch = false;
-  for (const actionType of possibleActionsForMode) {
-    // TODO: Constructing up to several hundred Actions every time we hit a key is moronic.
-    //       I think we can make `doesActionApply` and `couldActionApply` static...
-    const action = new actionType();
+  for (const { construct } of withRepeatedOperator(matches.complete, keysPressed, vimState)) {
+    const action = new construct();
     if (action.doesActionApply(vimState, keysPressed)) {
       action.keysPressed = isLiteralMode(vimState.currentMode)
         ? [...vimState.recordedState.actionKeys]
         : unmapLiteral(action.keys, vimState.recordedState.actionKeys);
       return action;
     }
-
-    hasPotentialMatch ||= action.couldActionApply(vimState, keysPressed);
   }
 
-  return hasPotentialMatch ? KeypressState.WaitingOnKeys : KeypressState.NoPossibleMatch;
+  for (const { construct } of matches.prefixed) {
+    if (new construct().couldActionApply(vimState, keysPressed)) {
+      return KeypressState.WaitingOnKeys;
+    }
+  }
+
+  return KeypressState.NoPossibleMatch;
 }
 
-export function RegisterAction(action: new () => BaseAction): void {
+/**
+ * `dd`, `gUU`, `>>` and the like repeat the previous operator's last key, which
+ * `BaseOperator.doesRepeatedOperatorApply` matches instead of the operator's `keys`,
+ * so the trie can't find them. Adds the previous operator to the candidates, in order.
+ */
+function withRepeatedOperator(
+  candidates: readonly RegisteredAction[],
+  keysPressed: readonly string[],
+  vimState: VimState,
+): readonly RegisteredAction[] {
+  if (keysPressed.length !== 1) {
+    return candidates;
+  }
+  const previousAction = vimState.recordedState.actionsRun.findLast((a) => a.name !== 'cmd_num');
+  const previous =
+    previousAction && registeredActions.get(previousAction.constructor as ActionConstructor);
+  if (previous === undefined || candidates.includes(previous)) {
+    return candidates;
+  }
+  return [...candidates, previous].sort((a, b) => a.order - b.order);
+}
+
+export function RegisterAction(action: ActionConstructor): void {
   const actionInstance = new action();
-  for (const modeName of actionInstance.modes) {
-    let actions = actionMap.get(modeName);
-    if (!actions) {
-      actions = [];
-      actionMap.set(modeName, actions);
-    }
+  if (actionInstance.keys === undefined) {
+    // action that can't be called directly
+    return;
+  }
 
-    if (actionInstance.keys === undefined) {
-      // action that can't be called directly
-      continue;
-    }
+  const registered: RegisteredAction = { order: registeredActions.size, construct: action };
+  registeredActions.set(action, registered);
 
-    actions.push(action);
+  const sequences = keySequences(actionInstance.keys);
+  for (const mode of actionInstance.modes) {
+    let trie = actionTries.get(mode);
+    if (trie === undefined) {
+      trie = new KeyTrie();
+      actionTries.set(mode, trie);
+    }
+    for (const sequence of sequences) {
+      trie.insert(sequence, registered);
+    }
   }
 }
