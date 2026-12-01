@@ -729,10 +729,6 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
 
     await this.runAction(recordedState, action);
 
-    if (this.vimState.currentMode === Mode.Insert) {
-      recordedState.isInsertion = true;
-    }
-
     // Update view
     this.updateView();
 
@@ -853,7 +849,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     ) {
       globalState.previousFullAction = _.cloneDeep(this.vimState.recordedState);
 
-      if (recordedState.isInsertion) {
+      if (prevMode === Mode.Insert) {
         Register.setReadonlyRegister('.', recordedState);
       }
     }

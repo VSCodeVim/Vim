@@ -143,8 +143,6 @@ export class RecordedState {
    */
   public operatorPositionDiff: PositionDiff | undefined;
 
-  public isInsertion = false;
-
   /**
    * The text transformations that we want to run. They will all be run after the action has been processed.
    *
