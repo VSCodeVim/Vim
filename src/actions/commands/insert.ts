@@ -16,104 +16,78 @@ import { Mode } from './../../mode/mode';
 import { Register, RegisterMode } from './../../register/register';
 import { TextEditor } from './../../textEditor';
 import { BaseCommand, RegisterAction } from './../base';
-import { CommandNumber } from './actions';
 import { DefaultDigraphs } from './digraphs';
 import { DocumentContentChangeAction } from './documentChange';
 import { EnterReplaceMode } from './replace';
 
-@RegisterAction
-export class Insert extends BaseCommand {
+/**
+ * A Normal mode command that enters Insert mode, optionally moving the cursor
+ * first, without changing the document. A count repeats what is inserted.
+ */
+abstract class EnterInsertMode extends BaseCommand {
   modes = [Mode.Normal];
-  keys = [['i'], ['<Insert>']];
+
+  /** Where the cursor goes; leave undefined to keep it where it is. */
+  protected insertPosition?(position: Position, vimState: VimState): Position;
 
   public override async exec(position: Position, vimState: VimState): Promise<void> {
     await vimState.setCurrentMode(Mode.Insert);
-  }
-
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Only allow this command to be prefixed with a count or nothing, no other
-    // actions or operators before
-    let previousActionsNumbers = true;
-    for (const prevAction of vimState.recordedState.actionsRun) {
-      if (!(prevAction instanceof CommandNumber)) {
-        previousActionsNumbers = false;
-        break;
-      }
+    if (this.insertPosition) {
+      vimState.cursorStopPosition = vimState.cursorStartPosition = this.insertPosition(
+        position,
+        vimState,
+      );
     }
-
-    if (vimState.recordedState.actionsRun.length === 0 || previousActionsNumbers) {
-      return super.couldActionApply(vimState, keysPressed);
-    }
-    return false;
   }
 }
 
 @RegisterAction
-export class Append extends BaseCommand {
-  modes = [Mode.Normal];
+export class Insert extends EnterInsertMode {
+  keys = [['i'], ['<Insert>']];
+}
+
+@RegisterAction
+export class Append extends EnterInsertMode {
   keys = ['a'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    await vimState.setCurrentMode(Mode.Insert);
-    vimState.cursorStopPosition = vimState.cursorStartPosition = position.getSurrogateAwareRight(
-      vimState.document,
-    );
-  }
-
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Only allow this command to be prefixed with a count or nothing, no other actions or operators before
-    if (!vimState.recordedState.actionsRun.every((action) => action instanceof CommandNumber)) {
-      return false;
-    }
-
-    return super.couldActionApply(vimState, keysPressed);
+  protected override insertPosition(position: Position, vimState: VimState): Position {
+    return position.getSurrogateAwareRight(vimState.document);
   }
 }
 
 @RegisterAction
-class InsertAtLastChange extends BaseCommand {
-  modes = [Mode.Normal];
+class InsertAtLastChange extends EnterInsertMode {
   keys = ['g', 'i'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    vimState.cursorStopPosition = vimState.cursorStartPosition =
-      vimState.historyTracker.getLastChangeEndPosition() ?? new Position(0, 0);
-
-    await vimState.setCurrentMode(Mode.Insert);
+  protected override insertPosition(position: Position, vimState: VimState): Position {
+    return vimState.historyTracker.getLastChangeEndPosition() ?? new Position(0, 0);
   }
 }
 
 @RegisterAction
-class InsertAfterFirstWhitespaceOnLine extends BaseCommand {
-  modes = [Mode.Normal];
+class InsertAfterFirstWhitespaceOnLine extends EnterInsertMode {
   keys = ['I'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    await vimState.setCurrentMode(Mode.Insert);
-    vimState.cursorStopPosition = vimState.cursorStartPosition =
-      TextEditor.getFirstNonWhitespaceCharOnLine(vimState.document, position.line);
+  protected override insertPosition(position: Position, vimState: VimState): Position {
+    return TextEditor.getFirstNonWhitespaceCharOnLine(vimState.document, position.line);
   }
 }
 
 @RegisterAction
-class InsertAtLineBegin extends BaseCommand {
-  modes = [Mode.Normal];
+class InsertAtLineBegin extends EnterInsertMode {
   keys = ['g', 'I'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    await vimState.setCurrentMode(Mode.Insert);
-    vimState.cursorStopPosition = vimState.cursorStartPosition = position.getLineBegin();
+  protected override insertPosition(position: Position): Position {
+    return position.getLineBegin();
   }
 }
 
 @RegisterAction
-class InsertAtLineEnd extends BaseCommand {
-  modes = [Mode.Normal];
+class InsertAtLineEnd extends EnterInsertMode {
   keys = ['A'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    await vimState.setCurrentMode(Mode.Insert);
-    vimState.cursorStopPosition = vimState.cursorStartPosition = position.getLineEnd();
+  protected override insertPosition(position: Position): Position {
+    return position.getLineEnd();
   }
 }
 
@@ -234,12 +208,7 @@ export class ExitInsertMode extends BaseCommand {
       (action) => action instanceof DocumentContentChangeAction,
     );
     const insertSessionHasNoRecordedEditAction =
-      lastActionBeforeEsc instanceof Insert ||
-      lastActionBeforeEsc instanceof Append ||
-      lastActionBeforeEsc instanceof InsertAtLineBegin ||
-      lastActionBeforeEsc instanceof InsertAtLineEnd ||
-      lastActionBeforeEsc instanceof InsertAfterFirstWhitespaceOnLine ||
-      lastActionBeforeEsc instanceof InsertAtLastChange ||
+      lastActionBeforeEsc instanceof EnterInsertMode ||
       lastActionBeforeEsc instanceof InsertAbove ||
       lastActionBeforeEsc instanceof InsertBelow;
     if (
@@ -271,19 +240,11 @@ export class ExitInsertMode extends BaseCommand {
     }
     await vimState.setCurrentMode(Mode.Normal);
 
-    // If we wanted to repeat this insert (only for i and a), now is the time to do it. Insert
+    // If we wanted to repeat this insert (e.g. 3i), now is the time to do it. Insert
     // count amount of these strings before returning back to normal mode
     const shouldRepeatInsert =
       vimState.recordedState.count > 1 &&
-      vimState.recordedState.actionsRun.find(
-        (a) =>
-          a instanceof Insert ||
-          a instanceof Append ||
-          a instanceof InsertAtLineBegin ||
-          a instanceof InsertAtLineEnd ||
-          a instanceof InsertAfterFirstWhitespaceOnLine ||
-          a instanceof InsertAtLastChange,
-      ) !== undefined;
+      vimState.recordedState.actionsRun.some((a) => a instanceof EnterInsertMode);
 
     // If this is the type to repeat insert, do this now
     if (shouldRepeatInsert) {

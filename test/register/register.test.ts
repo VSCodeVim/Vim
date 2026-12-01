@@ -265,6 +265,17 @@ suite('register', () => {
     assert.strictEqual(regStr, command);
   });
 
+  test("'.' register is set only by insertions", async () => {
+    const lastInsertion = async () =>
+      ((await Register.get('.'))?.text as RecordedState).commandString;
+
+    await modeHandler.handleMultipleKeyEvents(['i', 'f', 'o', 'o', '<Esc>', 'x']);
+    assert.strictEqual(await lastInsertion(), 'ifoo<Esc>');
+
+    await modeHandler.handleMultipleKeyEvents(['w', 'c', 'w', 'b', 'a', 'r', '<Esc>']);
+    assert.strictEqual(await lastInsertion(), 'cwbar<Esc>');
+  });
+
   test('Read-only registers cannot be written to', async () => {
     await modeHandler.handleMultipleKeyEvents('iShould not be copied'.split('').concat(['<Esc>']));
 

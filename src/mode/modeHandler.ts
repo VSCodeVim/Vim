@@ -42,7 +42,7 @@ import {
   InsertPreviousText,
   TypeInInsertMode,
 } from './../actions/commands/insert';
-import { earlierOf, laterOf, sorted } from './../common/motion/position';
+import { earlierOf, laterOf } from './../common/motion/position';
 import { ForceStopRemappingError, VimError } from './../error';
 import { Register, RegisterMode } from './../register/register';
 import { RecordedState } from './../state/recordedState';
@@ -729,10 +729,6 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
 
     await this.runAction(recordedState, action);
 
-    if (this.vimState.currentMode === Mode.Insert) {
-      recordedState.isInsertion = true;
-    }
-
     // Update view
     this.updateView();
 
@@ -853,7 +849,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     ) {
       globalState.previousFullAction = _.cloneDeep(this.vimState.recordedState);
 
-      if (recordedState.isInsertion) {
+      if (prevMode === Mode.Insert) {
         Register.setReadonlyRegister('.', recordedState);
       }
     }
@@ -1321,8 +1317,13 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
             break;
 
           case Mode.VisualLine:
-            [start, stop] = sorted(start, stop);
-            selections.push(new vscode.Selection(start.getLineBegin(), stop.getLineEnd()));
+            // Keep the selection's direction, so VS Code's cursor (the selection's active end) is
+            // on the line the Vim cursor is on, e.g. after `o`
+            selections.push(
+              start.isBeforeOrEqual(stop)
+                ? new vscode.Selection(start.getLineBegin(), stop.getLineEnd())
+                : new vscode.Selection(start.getLineEnd(), stop.getLineBegin()),
+            );
             break;
 
           case Mode.VisualBlock:

@@ -1,4 +1,4 @@
-import { IBaseAction, IBaseCommand, IBaseOperator } from '../actions/types';
+import { IBaseAction, IBaseOperator } from '../actions/types';
 import { configuration } from '../configuration/configuration';
 import { Mode, isVisualMode } from '../mode/mode';
 import { SpecialKeys } from '../util/specialKeys';
@@ -143,8 +143,6 @@ export class RecordedState {
    */
   public operatorPositionDiff: PositionDiff | undefined;
 
-  public isInsertion = false;
-
   /**
    * The text transformations that we want to run. They will all be run after the action has been processed.
    *
@@ -165,20 +163,6 @@ export class RecordedState {
 
   public get operators(): IBaseOperator[] {
     return this.actionsRun.filter((a): a is IBaseOperator => a.actionType === 'operator').reverse();
-  }
-
-  /**
-   * The command (e.g. i, ., R, /) the user wants to run, if there is one.
-   */
-  public get command(): IBaseCommand {
-    // TODO: this is probably wrong
-    const list = this.actionsRun
-      .filter((a): a is IBaseCommand => a.actionType === 'command')
-      .reverse();
-
-    // TODO - disregard <Esc>, then assert this is of length 1.
-
-    return list[0];
   }
 
   /**
