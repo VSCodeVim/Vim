@@ -1,7 +1,6 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 
-import { join } from 'path';
 import { getAndUpdateModeHandler } from '../../extension';
 import { ExCommandLine } from '../../src/cmd_line/commandLine';
 import { VimError } from '../../src/error';
@@ -44,26 +43,33 @@ suite('Buffer delete', () => {
     assert.strictEqual(vscode.window.visibleTextEditors.length, 0);
   });
 
-  test.skip("bd 'N' deletes the Nth buffer open", async () => {
-    const dirPath = await t.createDir();
-    const filePaths: string[] = [];
-
-    try {
-      for (let i = 0; i < 3; i++) {
-        const uri: vscode.Uri = vscode.Uri.parse(join(dirPath, `${i}`));
-        filePaths.push(uri.toString());
-        void vscode.workspace.openTextDocument(uri).then((doc: vscode.TextDocument) => {
-          void doc.save();
-        });
-      }
-
-      await new ExCommandLine('bd 2', modeHandler.vimState.currentMode).run(modeHandler.vimState);
-      await vscode.commands.executeCommand('workbench.action.openEditorAtIndex2');
-
-      assert.strictEqual(vscode.window.visibleTextEditors.length, 2);
-      assert.strictEqual(vscode.window.activeTextEditor?.document.uri.fsPath, filePaths[2]);
-    } finally {
-      await vscode.workspace.fs.delete(vscode.Uri.file(dirPath), { recursive: true });
+  /** Opens files 0..N-1 as tabs, runs `command`, and checks which files' tabs are left. */
+  async function testDeleteByNumber(command: string, fileCount: number, remaining: number[]) {
+    await t.cleanUpWorkspace();
+    const paths: string[] = [];
+    for (let i = 0; i < fileCount; i++) {
+      const uri = vscode.Uri.file(await t.createFile());
+      paths.push(uri.fsPath);
+      await vscode.window.showTextDocument(uri, { preview: false });
     }
+    modeHandler = (await getAndUpdateModeHandler())!;
+
+    await new ExCommandLine(command, modeHandler.vimState.currentMode).run(modeHandler.vimState);
+
+    const tabPaths = vscode.window.tabGroups.activeTabGroup.tabs.map((tab) =>
+      tab.input instanceof vscode.TabInputText ? tab.input.uri.fsPath : tab.label,
+    );
+    assert.deepStrictEqual(
+      tabPaths,
+      remaining.map((i) => paths[i]),
+    );
+  }
+
+  test('bd N deletes the Nth buffer', async () => {
+    await testDeleteByNumber('bd 2', 3, [0, 2]);
+  });
+
+  test('bd N M deletes the Nth and Mth buffers', async () => {
+    await testDeleteByNumber('bd 1 3', 4, [1, 3]);
   });
 });

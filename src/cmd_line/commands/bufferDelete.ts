@@ -33,30 +33,37 @@ export class BufferDeleteCommand extends ExCommand {
       throw VimError.NoWriteSinceLastChange();
     }
 
-    const activeBuffer =
-      vscode.window.tabGroups.activeTabGroup.tabs.findIndex((t) => t.isActive) + 1;
-    if (this.arguments.buffers.length === 0) {
-      this.arguments.buffers = [activeBuffer];
+    // Find every tab before closing any, since closing one shifts the positions of those after it
+    const tabs = vscode.window.tabGroups.activeTabGroup.tabs;
+    const buffers =
+      this.arguments.buffers.length > 0
+        ? this.arguments.buffers
+        : [tabs.findIndex((t) => t.isActive) + 1];
+    const tabsToClose = new Set<vscode.Tab>();
+    for (const buffer of buffers) {
+      if (typeof buffer === 'string') {
+        tabsToClose.add(findTabInActiveTabGroup(buffer)[1]);
+        continue;
+      }
+      if (buffer < 1) {
+        throw VimError.PositiveCountRequired();
+      }
+      if (buffer <= tabs.length) {
+        tabsToClose.add(tabs[buffer - 1]);
+      }
     }
 
     let deletedBuffers = 0;
 
-    for (let buffer of this.arguments.buffers) {
-      if (typeof buffer === 'string') {
-        const [idx, tab] = findTabInActiveTabGroup(buffer);
-        buffer = idx + 1;
-      }
-
-      if (buffer < 1) {
-        throw VimError.PositiveCountRequired();
-      }
-      if (buffer > vscode.window.tabGroups.activeTabGroup.tabs.length) {
+    for (const tab of tabsToClose) {
+      const index = vscode.window.tabGroups.activeTabGroup.tabs.indexOf(tab);
+      if (index === -1) {
         continue;
       }
 
-      if (buffer !== activeBuffer) {
+      if (!tab.isActive) {
         try {
-          await vscode.commands.executeCommand('workbench.action.openEditorAtIndex', buffer - 1);
+          await vscode.commands.executeCommand('workbench.action.openEditorAtIndex', index);
         } catch (e) {
           continue;
         }
