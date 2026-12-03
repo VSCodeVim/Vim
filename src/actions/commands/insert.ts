@@ -103,40 +103,33 @@ class InsertAbove extends BaseCommand {
     await vimState.setCurrentMode(Mode.Insert);
     const count = vimState.recordedState.count || 1;
 
+    // Every new line gets the current line's indentation, whatever VS Code gave it
     const charPos = position.getLineBeginRespectingIndent(vimState.document).character;
+    const indent = vimState.document.lineAt(position).text.slice(0, charPos);
 
     for (let i = 0; i < count; i++) {
       await vscode.commands.executeCommand('editor.action.insertLineBefore');
     }
 
     vimState.cursors = getCursorsAfterSync(vimState.editor);
-    const endPos = vimState.cursor.start.character;
-    const indentAmt = charPos - endPos;
+    const firstLine = vimState.cursor.start.line;
 
     for (let i = 0; i < count; i++) {
-      const newPos = new Position(vimState.cursor.start.line + i, charPos);
+      const line = firstLine + i;
+      const newPos = new Position(line, indent.length);
       if (i === 0) {
         vimState.cursor = Cursor.atPosition(newPos);
       } else {
         vimState.cursors.push(Cursor.atPosition(newPos));
       }
-      if (indentAmt >= 0) {
-        vimState.recordedState.transformer.addTransformation({
-          type: 'insertText',
-          // TODO: Use `editor.options.insertSpaces`, I think
-          text: TextEditor.setIndentationLevel('', indentAmt, configuration.expandtab),
-          position: newPos,
-          cursorIndex: i,
-          manuallySetCursorPositions: true,
-        });
-      } else {
-        vimState.recordedState.transformer.addTransformation({
-          type: 'deleteRange',
-          cursorIndex: i,
-          range: new Range(newPos, new Position(newPos.line, endPos)),
-          manuallySetCursorPositions: true,
-        });
-      }
+      // The new lines hold nothing but VS Code's indentation
+      vimState.recordedState.transformer.addTransformation({
+        type: 'replaceText',
+        text: indent,
+        range: vimState.document.lineAt(line).range,
+        cursorIndex: i,
+        manuallySetCursorPositions: true,
+      });
     }
     vimState.cursors = vimState.cursors.reverse();
     vimState.isFakeMultiCursor = true;
@@ -159,20 +152,19 @@ class InsertBelow extends BaseCommand {
       await vscode.commands.executeCommand('editor.action.insertLineAfter');
     }
     vimState.cursors = getCursorsAfterSync(vimState.editor);
+    // The other new lines get the indentation VS Code gave the last one, where the cursor is
+    const { line: lastLine, character } = vimState.cursorStartPosition;
+    const indent = vimState.document.lineAt(lastLine).text.slice(0, character);
     for (let i = 1; i < count; i++) {
-      const newPos = new Position(
-        vimState.cursorStartPosition.line - i,
-        vimState.cursorStartPosition.character,
-      );
-      vimState.cursors.push(Cursor.atPosition(newPos));
+      const line = lastLine - i;
+      vimState.cursors.push(Cursor.atPosition(new Position(line, character)));
 
       // Ahhhhhh. We have to manually set cursor position here as we need text
       // transformations AND to set multiple cursors.
       vimState.recordedState.transformer.addTransformation({
-        type: 'insertText',
-        // TODO: Use `editor.options.insertSpaces`, I think
-        text: TextEditor.setIndentationLevel('', newPos.character, configuration.expandtab),
-        position: newPos,
+        type: 'replaceText',
+        text: indent,
+        range: vimState.document.lineAt(line).range,
         cursorIndex: i,
         manuallySetCursorPositions: true,
       });

@@ -523,6 +523,22 @@ suite('Mode Insert', () => {
     end: ['fun', 'fun', 'fun', 'fun', 'fu|n', 'foobar'],
   });
 
+  newTest({
+    title: "'o' with count copies a tab indent to every new line",
+    editorOptions: { insertSpaces: false, tabSize: 4 },
+    start: ['\t\t|foobar'],
+    keysPressed: '3ofun<Esc>',
+    end: ['\t\tfoobar', '\t\tfu|n', '\t\tfun', '\t\tfun'],
+  });
+
+  newTest({
+    title: "'O' with count copies a tab indent to every new line",
+    editorOptions: { insertSpaces: false, tabSize: 4 },
+    start: ['\t\t|foobar'],
+    keysPressed: '3Ofun<Esc>',
+    end: ['\t\tfun', '\t\tfun', '\t\tfu|n', '\t\tfoobar'],
+  });
+
   // This corner case caused an issue, see #3915
   newTest({
     title: 'Can handle backspace at beginning of line with all spaces',
