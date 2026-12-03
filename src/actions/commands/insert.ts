@@ -329,11 +329,9 @@ abstract class IndentCommand extends BaseCommand {
         position.getLineBegin(),
         position.with({ character: line.firstNonWhitespaceCharacterIndex }),
       ),
-      TextEditor.setIndentationLevel(
-        line.text,
-        newIndentationWidth,
-        vimState.editor.options.insertSpaces as boolean,
-      ).match(/^(\s*)/)![1],
+      TextEditor.setIndentationLevel(line.text, newIndentationWidth, vimState.editor.options).match(
+        /^(\s*)/,
+      )![1],
     );
   }
 }

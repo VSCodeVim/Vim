@@ -729,6 +729,16 @@ suite('Mode Insert', () => {
       end: ['\t\tx|yz'],
       endMode: Mode.Insert,
     });
+
+    newTest({
+      title: "<C-t> increases indent (tab, editor's tab size differs from 'tabstop')",
+      config: { tabstop: 2 },
+      editorOptions: { insertSpaces: false, tabSize: 4 },
+      start: ['x|yz'],
+      keysPressed: 'i' + '<C-t>',
+      end: ['\tx|yz'],
+      endMode: Mode.Insert,
+    });
   });
 
   suite('<C-d>', () => {
