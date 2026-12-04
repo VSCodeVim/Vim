@@ -731,6 +731,32 @@ suite('Motions in Normal Mode', () => {
     });
 
     newTest({
+      title: 'g* with a count searches for the word where the cursor started',
+      config,
+      start: ['|foo foobar foo foo'],
+      keysPressed: '2g*',
+      end: ['foo foobar |foo foo'],
+      registers: { '/': 'foo' },
+    });
+
+    newTest({
+      title: 'g# with a count searches for the word where the cursor started',
+      config,
+      start: ['foo foo foobar |foo'],
+      keysPressed: '2g#',
+      end: ['foo |foo foobar foo'],
+      registers: { '/': 'foo' },
+    });
+
+    newTest({
+      title: "* with a count past the last match doesn't move without wrapscan",
+      config: { wrapscan: false, ...config },
+      start: ['|foo x foo x foo'],
+      keysPressed: '3*',
+      end: ['|foo x foo x foo'],
+    });
+
+    newTest({
       title: 'Can handle *',
       config,
       start: ['|blah blahblah duh blah blah'],

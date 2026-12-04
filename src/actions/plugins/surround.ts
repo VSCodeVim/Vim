@@ -210,7 +210,7 @@ class CommandSurroundDeleteSurround extends CommandSurround {
   keys = ['<plugds>', '<any>'];
   keysHasCnt = false;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const target = this.keysPressed[this.keysPressed.length - 1];
     // for derived class, support ds2X
     if (this.keysHasCnt) {
@@ -230,7 +230,7 @@ class CommandSurroundDeleteSurround extends CommandSurround {
     // we need surround state initiated for this call
     const replaceRanges = await SurroundHelper.getReplaceRanges(
       vimState,
-      position,
+      vimState.cursor.stop,
       this.multicursorIndex ?? 0,
     );
 
@@ -254,7 +254,7 @@ class CommandSurroundChangeSurround extends CommandSurround {
   override isCompleteAction = false;
   keysHasCnt = false;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const target = this.keysPressed[this.keysPressed.length - 1];
     // for derived class, support ds2X
     if (this.keysHasCnt) {
@@ -276,7 +276,7 @@ class CommandSurroundChangeSurround extends CommandSurround {
     // we need state surround initiated for this call
     const replaceRanges = await SurroundHelper.getReplaceRanges(
       vimState,
-      position,
+      vimState.cursor.stop,
       this.multicursorIndex ?? 0,
     );
 
@@ -321,7 +321,7 @@ class CommandSurroundAddSurrounding extends BaseCommand {
     );
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const replacement = this.keysPressed[this.keysPressed.length - 1];
 
     if (!vimState.surround || !SurroundHelper.edgePairings[replacement]) {
@@ -348,7 +348,7 @@ export class CommandSurroundAddSurroundingTag extends BaseCommand {
   override runsOnceForEveryCursor() {
     return false;
   }
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     if (!vimState.surround) {
       return;
     }
@@ -400,7 +400,7 @@ export class CommandSurroundAddSurroundingFunction extends BaseCommand {
   override runsOnceForEveryCursor() {
     return false;
   }
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     if (!vimState.surround) {
       return;
     }
