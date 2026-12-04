@@ -64,12 +64,8 @@ export class QuitRecordMacro extends BaseCommand {
     vimState.macro = undefined;
   }
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return super.doesActionApply(vimState, keysPressed) && vimState.macro !== undefined;
-  }
-
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return super.couldActionApply(vimState, keysPressed) && vimState.macro !== undefined;
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.macro !== undefined;
   }
 }
 

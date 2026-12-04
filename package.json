@@ -3,7 +3,7 @@
   "displayName": "Vim",
   "description": "Vim emulation for Visual Studio Code",
   "icon": "images/icon.png",
-  "version": "1.33.0",
+  "version": "1.33.1",
   "publisher": "vscodevim",
   "sponsor": {
     "url": "https://github.com/sponsors/J-Fields"
@@ -1253,5 +1253,5 @@
     "*.{ts,mts,js,mjs,json,md,yml}": "prettier --write",
     "*.{ts,mts}": "eslint --fix"
   },
-  "packageManager": "pnpm@12.23.0"
+  "packageManager": "pnpm@12.25.1"
 }

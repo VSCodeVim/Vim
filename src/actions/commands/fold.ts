@@ -12,11 +12,9 @@ abstract class CommandFold extends BaseCommand {
   abstract commandName: string;
   direction: FoldDirection | undefined;
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Don't run if there's an operator because the Sneak plugin uses <operator>z
-    return (
-      super.doesActionApply(vimState, keysPressed) && vimState.recordedState.operator === undefined
-    );
+  // Don't run if there's an operator because the Sneak plugin uses <operator>z
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.recordedState.operator === undefined;
   }
 
   public override async exec(vimState: VimState): Promise<void> {

@@ -207,8 +207,11 @@ export class Register {
    * Handles special cases for Yank- and DeleteOperator.
    */
   private static processNumberedRegisters(vimState: VimState, content: RegisterContent): void {
-    // Find the BaseOperator of the current actions
-    const baseOperator = vimState.recordedState.operator || vimState.recordedState.command;
+    // Find the operator, or else the last command, of the current actions
+    const { recordedState } = vimState;
+    const baseOperator =
+      recordedState.operator ??
+      recordedState.actionsRun.findLast((a) => a.actionType === 'command');
     if (!baseOperator) {
       return;
     }

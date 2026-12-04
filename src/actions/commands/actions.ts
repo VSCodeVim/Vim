@@ -98,22 +98,9 @@ export class CommandNumber extends BaseCommand {
     }
   }
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    const isZero = keysPressed[0] === '0';
-
-    return (
-      super.doesActionApply(vimState, keysPressed) &&
-      ((isZero && vimState.recordedState.count > 0) || !isZero)
-    );
-  }
-
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    const isZero = keysPressed[0] === '0';
-
-    return (
-      super.couldActionApply(vimState, keysPressed) &&
-      ((isZero && vimState.recordedState.count > 0) || !isZero)
-    );
+  protected override isEnabled(vimState: VimState, keysPressed: readonly string[]): boolean {
+    // Without a count, 0 is a motion
+    return keysPressed[0] !== '0' || vimState.recordedState.count > 0;
   }
 }
 
@@ -130,7 +117,7 @@ export class CommandRegister extends BaseCommand {
     if (Register.isValidRegister(register)) {
       vimState.recordedState.registerName = register;
     } else {
-      // TODO: Changing isCompleteAction here is maybe a bit janky - should it be a function?
+      // Invalid register: abort the pending command, as Vim does.
       this.isCompleteAction = true;
     }
   }
@@ -168,7 +155,8 @@ class CommandEsc extends BaseCommand {
         await Promise.allSettled([
           vscode.commands.executeCommand('closeReferenceSearchEditor'),
           vscode.commands.executeCommand('closeMarkersNavigation'),
-          // TODO: closeDirtyDiff renamed to closeQuickDiff (see microsoft/vscode#235601)
+          // TODO: closeDirtyDiff was renamed to closeQuickDiff in VS Code 1.97
+          // (microsoft/vscode#235601); drop it once engines.vscode is >= 1.97.
           vscode.commands.executeCommand('closeDirtyDiff'),
           vscode.commands.executeCommand('closeQuickDiff'),
           vscode.commands.executeCommand('editor.action.inlineSuggest.hide'),
@@ -294,12 +282,10 @@ class ShowCommandLine extends BaseCommand {
       commandLineText = "'<,'>";
     }
 
-    const previousMode = vimState.currentMode;
-    await vimState.setCurrentMode(Mode.CommandlineInProgress);
-    // TODO: Change or supplement `setCurrentMode` API so this isn't necessary
-    if (vimState.modeData.mode === Mode.CommandlineInProgress) {
-      vimState.modeData.commandLine = new ExCommandLine(commandLineText, previousMode);
-    }
+    await vimState.setModeData({
+      mode: Mode.CommandlineInProgress,
+      commandLine: new ExCommandLine(commandLineText, vimState.currentMode),
+    });
   }
 }
 
@@ -521,12 +507,8 @@ class ChangeLine extends BaseCommand {
   }
 
   // Don't clash with sneak
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return super.doesActionApply(vimState, keysPressed) && !configuration.sneak;
-  }
-
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return super.couldActionApply(vimState, keysPressed) && !configuration.sneak;
+  protected override isEnabled(): boolean {
+    return !configuration.sneak;
   }
 }
 
@@ -940,8 +922,8 @@ class VisualChangeLine_2 extends BaseCommand {
   modes = [Mode.Visual, Mode.VisualLine];
   keys = ['S'];
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return !configuration.surround && super.doesActionApply(vimState, keysPressed);
+  protected override isEnabled(): boolean {
+    return !configuration.surround;
   }
 
   public override async exec(vimState: VimState): Promise<void> {
@@ -973,20 +955,8 @@ class ChangeChar extends BaseCommand {
   }
 
   // Don't clash with surround or sneak modes!
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return (
-      super.doesActionApply(vimState, keysPressed) &&
-      !configuration.sneak &&
-      !vimState.recordedState.operator
-    );
-  }
-
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return (
-      super.couldActionApply(vimState, keysPressed) &&
-      !configuration.sneak &&
-      !vimState.recordedState.operator
-    );
+  protected override isEnabled(vimState: VimState): boolean {
+    return !configuration.sneak && vimState.recordedState.operator === undefined;
   }
 }
 
@@ -1008,12 +978,9 @@ class ToggleCaseAndMoveForward extends BaseCommand {
     return newText;
   }
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    if (configuration.tildeop && !isVisualMode(vimState.currentMode)) {
-      return false;
-    }
-
-    return super.doesActionApply(vimState, keysPressed);
+  protected override isEnabled(vimState: VimState): boolean {
+    // With 'tildeop', ~ in Normal mode is an operator
+    return !configuration.tildeop || isVisualMode(vimState.currentMode);
   }
 
   public override async exec(vimState: VimState): Promise<void> {

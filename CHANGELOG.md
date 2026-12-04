@@ -1,5 +1,22 @@
 # Change Log
 
+## [v1.33.1](https://github.com/vscodevim/vim/tree/v1.33.1) (2026-11-30)
+
+### Changed
+
+- Faster startup, and the configuration no longer reloads when non-Vim settings change ([@J-Fields](https://github.com/J-Fields)).
+
+### Fixed
+
+- Fixed VS Code's cursor in Visual Line mode after `o` ([@J-Fields](https://github.com/J-Fields)).
+- Fixed the cursor position after undoing `:s` ([@J-Fields](https://github.com/J-Fields)).
+- Fixed `i` and `a` after a register, such as `"ai` ([@J-Fields](https://github.com/J-Fields)).
+- Fixed `:bd {N} {M}` closing the wrong tabs ([@J-Fields](https://github.com/J-Fields)).
+- Fixed the Neovim integration preferring the last `nvim` on `PATH` over the first ([@J-Fields](https://github.com/J-Fields)).
+- Fixed several multi-cursor bugs ([@J-Fields](https://github.com/J-Fields)).
+  - Typing emoji or multi-character text now inserts it at every cursor.
+  - `r<CR>`, `r<Tab>`, and `<Tab>` in Replace mode insert one line break or tab per cursor.
+
 ## [v1.33.0](https://github.com/vscodevim/vim/tree/v1.33.0) (2026-11-29)
 
 ### Added

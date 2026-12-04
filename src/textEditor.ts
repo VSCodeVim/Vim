@@ -161,16 +161,22 @@ export class TextEditor {
   /**
    * @returns `line` with its indentation replaced with `screenCharacters` visible columns of whitespace
    */
-  static setIndentationLevel(line: string, screenCharacters: number, expandtab: boolean): string {
-    const tabSize = configuration.tabstop;
+  static setIndentationLevel(
+    line: string,
+    screenCharacters: number,
+    editorOptions: vscode.TextEditorOptions,
+  ): string {
+    // An editor's options are always resolved, so these are a number and a boolean
+    const tabSize = Number(editorOptions.tabSize);
 
     if (screenCharacters < 0) {
       screenCharacters = 0;
     }
 
-    const indentString = expandtab
+    const indentString = editorOptions.insertSpaces
       ? ' '.repeat(screenCharacters)
-      : '\t'.repeat(screenCharacters / tabSize) + ' '.repeat(screenCharacters % tabSize);
+      : '\t'.repeat(Math.floor(screenCharacters / tabSize)) +
+        ' '.repeat(screenCharacters % tabSize);
 
     return line.replace(/^\s*/, indentString);
   }
