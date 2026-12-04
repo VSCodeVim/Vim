@@ -1,4 +1,3 @@
-import { Position } from 'vscode';
 import { VimError } from '../../error';
 import { Mode } from '../../mode/mode';
 import { Register } from '../../register/register';
@@ -20,7 +19,7 @@ class RecordMacro extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const registerKey = this.keysPressed[1];
     const register = registerKey.toLocaleLowerCase();
     vimState.macro = new RecordedState();
@@ -47,7 +46,7 @@ export class QuitRecordMacro extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const macro = vimState.macro;
     if (macro === undefined) {
       return;
@@ -82,7 +81,7 @@ class ExecuteLastMacro extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const { lastInvokedMacro } = globalState;
 
     if (lastInvokedMacro) {
@@ -108,7 +107,7 @@ class ExecuteMacro extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const register = this.keysPressed[1].toLocaleLowerCase();
 
     const isFilenameRegister = register === '%' || register === '#';

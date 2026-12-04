@@ -150,8 +150,7 @@ export class MarkCommand extends ExCommand {
   }
 
   async execute(vimState: VimState): Promise<void> {
-    const position = vimState.cursorStopPosition;
-    vimState.historyTracker.addMark(vimState.document, position, this.markName);
+    vimState.historyTracker.addMark(vimState.document, vimState.cursor.stop, this.markName);
   }
 
   override async executeWithRange(vimState: VimState, range: LineRange): Promise<void> {

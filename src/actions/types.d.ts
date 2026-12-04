@@ -16,7 +16,7 @@ export interface IBaseAction {
 }
 
 export interface IBaseCommand extends IBaseAction {
-  exec(position: Position, vimState: VimState): Promise<void>;
+  exec(vimState: VimState): Promise<void>;
 }
 
 export interface IBaseOperator extends IBaseAction {

@@ -1,4 +1,3 @@
-import { Position } from 'vscode';
 import { Mode } from '../../mode/mode';
 import { VimState } from '../../state/vimState';
 import { BaseCommand, RegisterAction } from '../base';
@@ -9,9 +8,9 @@ class EnterVisualMode extends BaseCommand {
   keys = ['v'];
   override isCompleteAction = false;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     if (vimState.currentMode === Mode.Normal && vimState.recordedState.count > 1) {
-      vimState.cursorStopPosition = position.getRight(vimState.recordedState.count - 1);
+      vimState.cursorStopPosition = vimState.cursor.stop.getRight(vimState.recordedState.count - 1);
     }
     await vimState.setCurrentMode(Mode.Visual);
   }
@@ -22,7 +21,7 @@ class ExitVisualMode extends BaseCommand {
   modes = [Mode.Visual];
   keys = ['v'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vimState.setCurrentMode(Mode.Normal);
   }
 }
@@ -32,9 +31,9 @@ class EnterVisualLineMode extends BaseCommand {
   modes = [Mode.Normal, Mode.Visual, Mode.VisualBlock];
   keys = ['V'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     if (vimState.currentMode === Mode.Normal && vimState.recordedState.count > 1) {
-      vimState.cursorStopPosition = position.getDown(vimState.recordedState.count - 1);
+      vimState.cursorStopPosition = vimState.cursor.stop.getDown(vimState.recordedState.count - 1);
     }
     await vimState.setCurrentMode(Mode.VisualLine);
   }
@@ -45,7 +44,7 @@ class ExitVisualLineMode extends BaseCommand {
   modes = [Mode.VisualLine];
   keys = ['V'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vimState.setCurrentMode(Mode.Normal);
   }
 }
@@ -55,9 +54,9 @@ class EnterVisualBlockMode extends BaseCommand {
   modes = [Mode.Normal, Mode.Visual, Mode.VisualLine];
   keys = [['<C-v>'], ['<C-q>']];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     if (vimState.currentMode === Mode.Normal && vimState.recordedState.count > 1) {
-      vimState.cursorStopPosition = position.getRight(vimState.recordedState.count - 1);
+      vimState.cursorStopPosition = vimState.cursor.stop.getRight(vimState.recordedState.count - 1);
     }
     await vimState.setCurrentMode(Mode.VisualBlock);
   }
@@ -68,7 +67,7 @@ class ExitVisualBlockMode extends BaseCommand {
   modes = [Mode.VisualBlock];
   keys = [['<C-v>'], ['<C-q>']];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vimState.setCurrentMode(Mode.Normal);
   }
 }
@@ -78,7 +77,7 @@ class RestoreVisualSelection extends BaseCommand {
   modes = [Mode.Normal];
   keys = ['g', 'v'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     if (vimState.lastVisualSelection === undefined) {
       return;
     }
