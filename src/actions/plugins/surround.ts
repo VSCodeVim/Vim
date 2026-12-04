@@ -23,6 +23,7 @@ import {
   MoveQuoteMatch,
   MoveWordBegin,
 } from '../motion';
+import { Cursor } from './../../common/motion/cursor';
 import { PositionDiff, sorted } from './../../common/motion/position';
 import { configuration } from './../../configuration/configuration';
 import { DotCommandStatus, Mode } from './../../mode/mode';
@@ -547,9 +548,9 @@ class SurroundHelper {
 
     // we want start, end of executing movement for surround target count times from position
     const { removeSpace, movement } = target;
-    vimState.cursorStartPosition = position; // some textobj (MoveInsideCharacter) expect this
+    const cursor = Cursor.atPosition(position);
     const count = vimState.recordedState.count || 1;
-    const targetMovement = await movement().execActionWithCount(position, vimState, count);
+    const targetMovement = await movement().execActionWithCount(cursor, vimState, count);
     if (!isIMovement(targetMovement) || !!targetMovement.failed) {
       // we want as result an IMovement, that did not fail.
       return undefined;
@@ -598,12 +599,10 @@ class SurroundHelper {
         .getLeft(2)
         .prevWordStart(vimState.document, { wordType: WordType.TagName, inclusive: true });
       const closeTagNameEnd = rangeEnd.getLeft();
-      vimState.cursorStartPosition = position; // some textobj (MoveInsideCharacter) expect this
-      vimState.cursorStopPosition = position;
       const innerTag =
         count === 1
-          ? await new MoveInsideTag().execActionWithCount(position, vimState, 1)
-          : await new MoveAroundTag().execActionWithCount(position, vimState, count - 1);
+          ? await new MoveInsideTag().execActionWithCount(cursor, vimState, 1)
+          : await new MoveAroundTag().execActionWithCount(cursor, vimState, count - 1);
       if (!isIMovement(innerTag) || !!innerTag.failed) {
         return undefined;
       } else {

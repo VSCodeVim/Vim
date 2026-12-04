@@ -1,4 +1,4 @@
-import { Position } from 'vscode';
+import { Cursor } from '../../../common/motion/cursor';
 import { isVisualMode } from '../../../mode/mode';
 import { VimState } from '../../../state/vimState';
 import { Logger } from '../../../util/logger';
@@ -78,23 +78,22 @@ function LastNextObject<T extends MoveInsideCharacter>(type: new () => T, which:
     }
 
     public override async execAction(
-      position: Position,
+      cursor: Cursor,
       vimState: VimState,
       firstIteration: boolean,
       lastIteration: boolean,
     ): Promise<IMovement> {
+      const position = cursor.stop;
       const maybePosition = searchPosition(this.charToFind, vimState.document, position, {
         direction: which === 'l' ? '<' : '>',
         includeCursor: false,
         throughLineBreaks: true,
       });
       if (maybePosition === undefined) {
-        return failedMovement(vimState);
+        return failedMovement(cursor);
       }
-      vimState.cursorStartPosition = maybePosition;
-      vimState.cursorStopPosition = maybePosition;
       const movement = await this.actual.execAction(
-        maybePosition,
+        Cursor.atPosition(maybePosition),
         vimState,
         firstIteration,
         lastIteration,
@@ -113,8 +112,6 @@ function LastNextObject<T extends MoveInsideCharacter>(type: new () => T, which:
         }
       }
 
-      vimState.cursorStartPosition = start;
-      vimState.cursorStopPosition = stop;
       return movement;
     }
   }

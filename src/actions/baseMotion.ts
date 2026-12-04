@@ -1,4 +1,5 @@
 import { Position } from 'vscode';
+import { Cursor } from '../common/motion/cursor';
 import { Mode } from '../mode/mode';
 import { VimState } from '../state/vimState';
 import { clamp } from '../util/util';
@@ -34,10 +35,10 @@ export interface IMovement {
   removed?: boolean;
 }
 
-export function failedMovement(vimState: VimState): IMovement {
+export function failedMovement(cursor: Cursor): IMovement {
   return {
-    start: vimState.cursorStartPosition,
-    stop: vimState.cursorStopPosition,
+    start: cursor.start,
+    stop: cursor.stop,
     failed: true,
   };
 }
@@ -70,12 +71,18 @@ export abstract class BaseMovement extends BaseAction {
   /**
    * Run the movement a single time.
    *
+   * `cursor.stop` is where the movement starts from. `cursor.start` is the anchor: the other end of
+   * the Visual selection, or where the movement started outside Visual mode. A counted movement
+   * keeps the anchor from one iteration to the next, so outside Visual mode `cursor.start` and
+   * `cursor.stop` differ after the first iteration; check the mode to tell whether there's a
+   * selection.
+   *
    * Generally returns a new Position. If necessary, it can return an IMovement instead.
    * Note: If returning an IMovement, make sure that repeated actions on a
    * visual selection work. For example, V}}
    */
   public async execAction(
-    position: Position,
+    { stop: position }: Cursor,
     vimState: VimState,
     firstIteration: boolean,
     lastIteration: boolean,
@@ -89,12 +96,12 @@ export abstract class BaseMovement extends BaseAction {
    * Some movements operate over different ranges when used for operators.
    */
   protected async execActionForOperator(
-    position: Position,
+    cursor: Cursor,
     vimState: VimState,
     firstIteration: boolean,
     lastIteration: boolean,
   ): Promise<Position | IMovement> {
-    return this.execAction(position, vimState, firstIteration, lastIteration);
+    return this.execAction(cursor, vimState, firstIteration, lastIteration);
   }
 
   /**
@@ -103,13 +110,13 @@ export abstract class BaseMovement extends BaseAction {
    * count: the number prefix the user entered, or 0 if they didn't enter one.
    */
   public async execActionWithCount(
-    position: Position,
+    cursor: Cursor,
     vimState: VimState,
     count: number,
   ): Promise<Position | IMovement> {
     let result!: Position | IMovement;
-    let prevResult: Position | IMovement = failedMovement(vimState);
-    let firstMovementStart = position;
+    let prevResult: Position | IMovement = failedMovement(cursor);
+    let firstMovementStart = cursor.stop;
 
     count = clamp(count, 1, 99999);
 
@@ -118,15 +125,15 @@ export abstract class BaseMovement extends BaseAction {
       const lastIteration = i === count - 1;
       result =
         vimState.recordedState.operator && lastIteration
-          ? await this.execActionForOperator(position, vimState, firstIteration, lastIteration)
-          : await this.execAction(position, vimState, firstIteration, lastIteration);
+          ? await this.execActionForOperator(cursor, vimState, firstIteration, lastIteration)
+          : await this.execAction(cursor, vimState, firstIteration, lastIteration);
 
       if (result instanceof Position) {
         /**
          * This position will be passed to the `motion` on the next iteration,
          * it may cause some issues when count > 1.
          */
-        position = result;
+        cursor = cursor.withNewStop(result);
       } else {
         if (result.failed) {
           return prevResult;
@@ -136,7 +143,7 @@ export abstract class BaseMovement extends BaseAction {
           firstMovementStart = result.start;
         }
 
-        position = this.adjustPosition(position, result, lastIteration);
+        cursor = this.adjustCursor(cursor, result, lastIteration);
       }
       prevResult = result;
     }
@@ -148,10 +155,13 @@ export abstract class BaseMovement extends BaseAction {
     return result;
   }
 
-  protected adjustPosition(position: Position, result: IMovement, lastIteration: boolean) {
+  /**
+   * Returns the cursor that the next iteration of a counted movement starts from.
+   */
+  protected adjustCursor(cursor: Cursor, result: IMovement, lastIteration: boolean): Cursor {
     if (!lastIteration) {
-      position = result.stop.getRightThroughLineBreaks();
+      cursor = cursor.withNewStop(result.stop.getRightThroughLineBreaks());
     }
-    return position;
+    return cursor;
   }
 }

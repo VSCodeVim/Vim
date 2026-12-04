@@ -1,4 +1,5 @@
 import { Position, TextDocument } from 'vscode';
+import { Cursor } from '../../../common/motion/cursor';
 import { VimState } from '../../../state/vimState';
 import { RegisterAction } from '../../base';
 import { BaseMovement, failedMovement, IMovement } from '../../baseMotion';
@@ -180,8 +181,7 @@ export class PythonDocument {
   // Use PythonDocument instance to move to specified class boundary
   static moveClassBoundary(
     document: TextDocument,
-    position: Position,
-    vimState: VimState,
+    cursor: Cursor,
     forward: boolean,
     start: boolean,
   ): Position | IMovement {
@@ -189,8 +189,8 @@ export class PythonDocument {
     const edge = start ? 'start' : 'end';
 
     return (
-      new PythonDocument(document).find('class', direction, edge, position) ??
-      failedMovement(vimState)
+      new PythonDocument(document).find('class', direction, edge, cursor.stop) ??
+      failedMovement(cursor)
     );
   }
 }
@@ -206,13 +206,13 @@ abstract class BasePythonMovement extends BaseMovement {
   }
 
   public override async execAction(
-    position: Position,
+    cursor: Cursor,
     vimState: VimState,
   ): Promise<Position | IMovement> {
     const document = vimState.document;
     return (
-      new PythonDocument(document).find(this.type, this.direction, this.edge, position) ??
-      failedMovement(vimState)
+      new PythonDocument(document).find(this.type, this.direction, this.edge, cursor.stop) ??
+      failedMovement(cursor)
     );
   }
 }

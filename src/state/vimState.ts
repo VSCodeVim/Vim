@@ -24,7 +24,7 @@ interface IInputMethodSwitcher {
 
 interface IBaseMovement {
   execActionWithCount(
-    position: Position,
+    cursor: Cursor,
     vimState: VimState,
     count: number,
   ): Promise<Position | IMovement>;

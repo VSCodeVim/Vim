@@ -1,4 +1,5 @@
 import { Position, TextDocument } from 'vscode';
+import { Cursor } from '../../common/motion/cursor';
 import { configuration } from '../../configuration/configuration';
 import { Mode } from '../../mode/mode';
 import { VimState } from '../../state/vimState';
@@ -47,8 +48,9 @@ abstract class SelectArgument extends TextObject {
   //     locations for most consistent behaviour, especially in case of
   //     multi-line statements.
 
-  public async execAction(position: Position, vimState: VimState): Promise<IMovement> {
-    const failure = failedMovement(vimState);
+  public async execAction(cursor: Cursor, vimState: VimState): Promise<IMovement> {
+    const position = cursor.stop;
+    const failure = failedMovement(cursor);
 
     let leftSearchStartPosition = position;
     let rightSearchStartPosition = position;
@@ -170,7 +172,6 @@ abstract class SelectArgument extends TextObject {
     if (position.isBefore(start)) {
       vimState.recordedState.operatorPositionDiff = start.subtract(position);
     }
-    vimState.cursorStartPosition = start;
 
     return {
       start,

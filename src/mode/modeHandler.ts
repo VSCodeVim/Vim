@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 
 import * as process from 'process';
 import { Position, Range, Uri } from 'vscode';
-import { BaseMovement, IMovement } from '../actions/baseMotion';
+import { BaseMovement } from '../actions/baseMotion';
 import { DocumentContentChangeAction } from '../actions/commands/documentChange';
 import { QuitRecordMacro } from '../actions/commands/macro';
 import { ReplaceCharacter } from '../actions/commands/replace';
@@ -1010,24 +1010,14 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     const cursorsToRemove: number[] = [];
 
     for (let i = 0; i < this.vimState.cursors.length; i++) {
-      // Temporarily make this the primary cursor so movements can be written as if there's only
-      // one cursor. Movements report where the cursor ends up via their result, so any changes
-      // they make to the cursor directly are discarded.
-      const primaryCursor = this.vimState.cursor;
       movement.multicursorIndex = i;
       recordedState.transformer.cursorIndex = i;
-      this.vimState.cursor = this.vimState.cursors[i];
 
-      let result: Position | IMovement;
-      try {
-        result = await movement.execActionWithCount(
-          this.vimState.cursor.stop,
-          this.vimState,
-          recordedState.count,
-        );
-      } finally {
-        this.vimState.cursor = primaryCursor;
-      }
+      const result = await movement.execActionWithCount(
+        this.vimState.cursors[i],
+        this.vimState,
+        recordedState.count,
+      );
 
       if (result instanceof Position) {
         this.vimState.cursors[i] = this.vimState.cursors[i].withNewStop(result);

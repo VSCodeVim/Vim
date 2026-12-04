@@ -1,5 +1,6 @@
-import { VimState } from '../../state/vimState';
+import { TextDocument } from 'vscode';
 import { TextEditor } from '../../textEditor';
+import { Cursor } from '../motion/cursor';
 
 type Tag = { name: string; type: 'close' | 'open'; startPos: number; endPos: number };
 type MatchedTag = {
@@ -22,7 +23,8 @@ export class TagMatcher {
   closeStart: number | undefined;
   closeEnd: number | undefined;
 
-  constructor(corpus: string, position: number, vimState: VimState) {
+  constructor(document: TextDocument, cursor: Cursor) {
+    const corpus = document.getText();
     let match = TagMatcher.TAG_REGEX.exec(corpus);
     const tags: Tag[] = [];
 
@@ -77,8 +79,8 @@ export class TagMatcher {
     }
 
     const firstNonWhitespacePositionOnLine = TextEditor.getFirstNonWhitespaceCharOnLine(
-      vimState.document,
-      vimState.cursorStartPosition.line,
+      document,
+      cursor.start.line,
     );
 
     /**
@@ -92,12 +94,12 @@ export class TagMatcher {
      * (if there is only whitespace before the tag and the cursor is standing on these whitespaces)
      */
     const startPos =
-      vimState.cursorStartPosition.character < firstNonWhitespacePositionOnLine.character
+      cursor.start.character < firstNonWhitespacePositionOnLine.character
         ? firstNonWhitespacePositionOnLine
-        : vimState.cursorStartPosition;
+        : cursor.start;
 
-    const startPosOffset = vimState.document.offsetAt(startPos);
-    const endPosOffset = position;
+    const startPosOffset = document.offsetAt(startPos);
+    const endPosOffset = document.offsetAt(cursor.stop);
     const tagsSurrounding = matchedTags.filter((n) => {
       return startPosOffset >= n.openingTagStart && endPosOffset < n.closingTagEnd;
     });
@@ -109,7 +111,7 @@ export class TagMatcher {
     const nodeSurrounding = this.determineRelevantTag(
       tagsSurrounding,
       startPosOffset,
-      vimState.cursorStartPosition.compareTo(vimState.cursorStopPosition) !== 0,
+      !cursor.start.isEqual(cursor.stop),
     );
 
     if (!nodeSurrounding) {

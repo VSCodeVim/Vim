@@ -2,6 +2,7 @@ import * as _ from 'lodash';
 import { escapeRegExp } from 'lodash';
 import { Position, Selection } from 'vscode';
 import { SearchCommandLine } from '../../cmd_line/commandLine';
+import { Cursor } from '../../common/motion/cursor';
 import { sorted } from '../../common/motion/position';
 import { configuration } from '../../configuration/configuration';
 import { VimError } from '../../error';
@@ -234,15 +235,20 @@ abstract class SearchObject extends TextObject {
   override modes = [Mode.Normal, Mode.Visual, Mode.VisualBlock];
   protected abstract readonly direction: SearchDirection;
 
-  public async execAction(position: Position, vimState: VimState): Promise<IMovement> {
+  protected override adjustCursor(cursor: Cursor, result: IMovement, lastIteration: boolean) {
+    // With a count, each iteration searches on from the end of the match the previous one selected.
+    return lastIteration ? cursor : new Cursor(result.start, result.stop);
+  }
+
+  public async execAction(cursor: Cursor, vimState: VimState): Promise<IMovement> {
     const searchState = globalState.searchState;
     if (!searchState || searchState.searchString === '') {
-      return failedMovement(vimState);
+      return failedMovement(cursor);
     }
 
     const newSearchState = new SearchState(
       this.direction,
-      vimState.cursorStopPosition,
+      cursor.stop,
       searchState.searchString,
       {},
     );
@@ -250,33 +256,31 @@ abstract class SearchObject extends TextObject {
     // At first, try to search for current word, and stop searching if matched.
     // Try to search for the next word if not matched or
     // if the cursor is at the end of a match string in visual-mode.
-    let result = newSearchState.findContainingMatchRange(vimState, vimState.cursorStopPosition);
+    let result = newSearchState.findContainingMatchRange(vimState, cursor.stop);
     if (
       result &&
       vimState.currentMode === Mode.Visual &&
-      vimState.cursorStopPosition.isEqual(result.range.end.getLeftThroughLineBreaks())
+      cursor.stop.isEqual(result.range.end.getLeftThroughLineBreaks())
     ) {
       result = undefined;
     }
 
     if (result === undefined) {
       // Try to search for the next word
-      result = newSearchState.getNextSearchMatchRange(vimState, vimState.cursorStopPosition);
+      result = newSearchState.getNextSearchMatchRange(vimState, cursor.stop);
       if (result === undefined) {
-        return failedMovement(vimState);
+        return failedMovement(cursor);
       }
     }
 
     reportSearch(result.index, searchState.getMatchRanges(vimState).length, vimState);
 
     const [start, stop] = [
-      vimState.currentMode === Mode.Normal ? result.range.start : vimState.cursorStopPosition,
+      vimState.currentMode === Mode.Normal ? result.range.start : cursor.stop,
       result.range.end.getLeftThroughLineBreaks(),
     ];
 
     // Move the cursor, this is a bit hacky...
-    vimState.cursorStartPosition = start;
-    vimState.cursorStopPosition = stop;
     vimState.editor.selection = new Selection(start, stop);
 
     await vimState.setCurrentMode(Mode.Visual);
@@ -288,10 +292,10 @@ abstract class SearchObject extends TextObject {
   }
 
   public override async execActionForOperator(
-    position: Position,
+    cursor: Cursor,
     vimState: VimState,
   ): Promise<IMovement> {
-    return this.execAction(position, vimState);
+    return this.execAction(cursor, vimState);
   }
 }
 

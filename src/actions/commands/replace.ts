@@ -349,24 +349,24 @@ class ArrowsInReplaceMode extends BaseMovement {
   override modes = [Mode.Replace];
   keys = [['<up>'], ['<down>'], ['<left>'], ['<right>']];
 
-  public override async execAction(position: Position, vimState: VimState): Promise<Position> {
+  public override async execAction(cursor: Cursor, vimState: VimState): Promise<Position> {
     // Force an undo point to be created
     vimState.historyTracker.addChange(true);
     vimState.historyTracker.finishCurrentStep();
 
-    let newPosition: Position = position;
+    let newPosition: Position = cursor.stop;
     switch (this.keysPressed[0]) {
       case '<up>':
-        newPosition = await new MoveUp(this.keysPressed).execAction(position, vimState);
+        newPosition = await new MoveUp(this.keysPressed).execAction(cursor, vimState);
         break;
       case '<down>':
-        newPosition = await new MoveDown(this.keysPressed).execAction(position, vimState);
+        newPosition = await new MoveDown(this.keysPressed).execAction(cursor, vimState);
         break;
       case '<left>':
-        newPosition = await new MoveLeft(this.keysPressed).execAction(position, vimState);
+        newPosition = await new MoveLeft(this.keysPressed).execAction(cursor, vimState);
         break;
       case '<right>':
-        newPosition = await new MoveRight(this.keysPressed).execAction(position, vimState);
+        newPosition = await new MoveRight(this.keysPressed).execAction(cursor, vimState);
         break;
       default:
         throw new Error(`Unexpected 'arrow' key: ${this.keys[0]}`);
