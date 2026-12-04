@@ -452,24 +452,26 @@ class ToggleCaseOperator extends ChangeCaseOperator {
     }
     return newText;
   }
-
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    if (isVisualMode(vimState.currentMode)) {
-      return super.doesActionApply(vimState, keysPressed);
-    }
-
-    if (keysPressed.length === 1 && keysPressed[0] === '~' && configuration.tildeop) {
-      return true;
-    }
-
-    return super.doesActionApply(vimState, keysPressed);
-  }
 }
 
 @RegisterAction
 class ToggleCaseWithMotion extends ToggleCaseOperator {
   public override keys = [['g', '~']];
   public override modes = [Mode.Normal];
+}
+
+/**
+ * With 'tildeop', `~` in Normal mode is an operator like `g~`. Without it,
+ * `ToggleCaseAndMoveForward` handles `~`.
+ */
+@RegisterAction
+class TildeOperator extends ToggleCaseOperator {
+  public override keys = [['~']];
+  public override modes = [Mode.Normal];
+
+  protected override isEnabled(): boolean {
+    return configuration.tildeop;
+  }
 }
 
 @RegisterAction
