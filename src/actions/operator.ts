@@ -507,6 +507,9 @@ class IndentOperatorVisualAndVisualLine extends BaseOperator {
     end: Position,
     cursor: Cursor,
   ): Promise<Cursor> {
+    // Only this cursor's lines: the command acts on every selection, and this runs once per cursor
+    let selection = new vscode.Selection(start.getLineBegin(), end.getLineEnd());
+
     // Repeating this command with dot should apply the indent to the previous selection
     if (
       vimState.dotCommandStatus === DotCommandStatus.Executing &&
@@ -518,11 +521,10 @@ class IndentOperatorVisualAndVisualLine extends BaseOperator {
           vimState.dotCommandPreviousVisualSelection.start.line;
 
         start = cursor.start;
-        const newEnd = cursor.start.getDown(shiftSelectionByNum);
-
-        vimState.editor.selection = new vscode.Selection(start, newEnd);
+        selection = new vscode.Selection(start, cursor.start.getDown(shiftSelectionByNum));
       }
     }
+    vimState.editor.selection = selection;
 
     for (let i = 0; i < (vimState.recordedState.count || 1); i++) {
       await vscode.commands.executeCommand('editor.action.indentLines');
@@ -612,6 +614,9 @@ class OutdentOperatorVisualAndVisualLine extends BaseOperator {
     end: Position,
     cursor: Cursor,
   ): Promise<Cursor> {
+    // Only this cursor's lines: the command acts on every selection, and this runs once per cursor
+    let selection = new vscode.Selection(start.getLineBegin(), end.getLineEnd());
+
     // Repeating this command with dot should apply the indent to the previous selection
     if (
       vimState.dotCommandStatus === DotCommandStatus.Executing &&
@@ -623,11 +628,10 @@ class OutdentOperatorVisualAndVisualLine extends BaseOperator {
           vimState.dotCommandPreviousVisualSelection.start.line;
 
         start = cursor.start;
-        const newEnd = cursor.start.getDown(shiftSelectionByNum);
-
-        vimState.editor.selection = new vscode.Selection(start, newEnd);
+        selection = new vscode.Selection(start, cursor.start.getDown(shiftSelectionByNum));
       }
     }
+    vimState.editor.selection = selection;
 
     for (let i = 0; i < (vimState.recordedState.count || 1); i++) {
       await vscode.commands.executeCommand('editor.action.outdentLines');

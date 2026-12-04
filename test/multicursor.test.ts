@@ -135,6 +135,27 @@ suite('Multicursor', () => {
       keysPressed: 'grr',
       end: ['f|oo', 'b|ar'],
     });
+
+    newTest({
+      title: 'V> indents each line once',
+      start: ['|a', '|b'],
+      keysPressed: 'V>',
+      end: ['  |a', '  |b'],
+    });
+
+    newTest({
+      title: 'v> indents each line once',
+      start: ['|ab', '|cd'],
+      keysPressed: 'vl>',
+      end: ['  |ab', '  |cd'],
+    });
+
+    newTest({
+      title: 'V< outdents each line once',
+      start: ['    |a', '    |b'],
+      keysPressed: 'V<',
+      end: ['  |a', '  |b'],
+    });
   });
 
   suite('Replace', () => {
