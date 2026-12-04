@@ -1,4 +1,5 @@
 import type { Position } from 'vscode';
+import type { Cursor } from '../common/motion/cursor';
 import type { VimState } from '../state/vimState';
 
 export type ActionType = 'command' | 'motion' | 'operator' | 'number';
@@ -20,6 +21,11 @@ export interface IBaseCommand extends IBaseAction {
 }
 
 export interface IBaseOperator extends IBaseAction {
-  run(vimState: VimState, start: Position, stop: Position): Promise<void>;
-  runRepeat(vimState: VimState, position: Position, count: number): Promise<void>;
+  run(vimState: VimState, start: Position, stop: Position, cursor: Cursor): Promise<Cursor | void>;
+  runRepeat(
+    vimState: VimState,
+    position: Position,
+    count: number,
+    cursor: Cursor,
+  ): Promise<Cursor | void>;
 }

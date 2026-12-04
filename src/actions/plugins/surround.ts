@@ -83,7 +83,7 @@ class YankSurroundOperator extends SurroundOperator {
   public keys = ['<plugys>'];
   public modes = [Mode.Normal];
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(vimState: VimState, start: Position, end: Position): Promise<Cursor> {
     // reset surround state when run for first cursor
     if (!this.multicursorIndex) {
       vimState.surround = {
@@ -117,19 +117,19 @@ class YankSurroundOperator extends SurroundOperator {
     // then collect ranges for all cursors
     const multicursorIndex = this.multicursorIndex ?? 0;
     vimState.surround!.edges.push(getYankRanges());
-    vimState.cursorStartPosition = start;
     // when called from visual operator, use end for stop to keep visual selection
-    vimState.cursorStopPosition = vimState.currentMode === Mode.Visual ? end : start;
+    const cursor = new Cursor(start, vimState.currentMode === Mode.Visual ? end : start);
     await vimState.setCurrentMode(Mode.SurroundInputMode);
+    return cursor;
   }
 
   public override async runRepeat(
     vimState: VimState,
     position: Position,
     count: number,
-  ): Promise<void> {
+  ): Promise<Cursor> {
     // we want to act on range: first non whitespace to last non whitespace
-    await this.run(
+    return this.run(
       vimState,
       position.getLineBeginRespectingIndent(vimState.document),
       position
@@ -145,10 +145,9 @@ class CommandSurroundModeStartVisual extends SurroundOperator {
   modes = [Mode.Visual];
   keys = ['S'];
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(vimState: VimState, start: Position, end: Position): Promise<Cursor> {
     [start, end] = sorted(start, end);
-    await new YankSurroundOperator(this.multicursorIndex).run(vimState, start, end);
-    return;
+    return new YankSurroundOperator(this.multicursorIndex).run(vimState, start, end);
   }
 }
 
@@ -157,7 +156,7 @@ class CommandSurroundModeStartVisualLine extends SurroundOperator {
   modes = [Mode.VisualLine];
   keys = ['S'];
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(vimState: VimState, start: Position, end: Position): Promise<Cursor> {
     [start, end] = sorted(start.getLineBegin(), end.getLineEnd());
 
     // reset surround state when run for first cursor
@@ -179,10 +178,8 @@ class CommandSurroundModeStartVisualLine extends SurroundOperator {
       cursorIndex: this.multicursorIndex ?? 0,
     });
 
-    vimState.cursorStartPosition = start;
-    vimState.cursorStopPosition = end;
     await vimState.setCurrentMode(Mode.SurroundInputMode);
-    return;
+    return new Cursor(start, end);
   }
 }
 

@@ -81,13 +81,13 @@ class AddFold extends BaseOperator {
 
   readonly commandName = 'editor.createFoldingRangeFromSelection';
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(vimState: VimState, start: Position, end: Position): Promise<Cursor> {
     const previousSelections = vimState.lastVisualSelection; // keep in case of Normal mode
     vimState.editor.selection = new vscode.Selection(start, end);
     await vscode.commands.executeCommand(this.commandName);
     vimState.lastVisualSelection = previousSelections;
-    vimState.cursors = [Cursor.atPosition(start)];
     await vimState.setCurrentMode(Mode.Normal); // Vim behavior
+    return Cursor.atPosition(start);
   }
 }
 

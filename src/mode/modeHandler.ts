@@ -1077,7 +1077,8 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     const startingRegisterMode = this.vimState.currentRegisterMode;
 
     const resultingCursors: Cursor[] = [];
-    for (let [i, { start, stop }] of this.vimState.cursors.entries()) {
+    for (const [i, cursor] of this.vimState.cursors.entries()) {
+      let { start, stop } = cursor;
       operator.multicursorIndex = i;
       this.vimState.recordedState.transformer.cursorIndex = i;
 
@@ -1100,26 +1101,20 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
 
       // We run the repeat version of an operator if the last 2 operators are the same.
       const operators = recordedState.operators;
-      if (operators.length > 1 && operators[0].constructor === operators[1].constructor) {
-        await operator.runRepeat(this.vimState, start, recordedState.count);
-      } else {
-        await operator.run(this.vimState, start, stop);
-      }
+      const result =
+        operators.length > 1 && operators[0].constructor === operators[1].constructor
+          ? await operator.runRepeat(this.vimState, start, recordedState.count, cursor)
+          : await operator.run(this.vimState, start, stop, cursor);
 
-      const resultingCursor = new Cursor(
-        this.vimState.cursorStartPosition,
-        this.vimState.cursorStopPosition,
-      );
-
-      resultingCursors.push(resultingCursor);
+      resultingCursors.push(result ?? cursor);
     }
 
+    this.vimState.cursors = resultingCursors;
+
+    // Operators that change text usually place the cursors with their transformations
     if (this.vimState.recordedState.transformer.transformations.length > 0) {
       const transformer = this.vimState.recordedState.transformer;
       await executeTransformations(this, transformer.transformations);
-    } else {
-      // Keep track of all cursors (in the case of multi-cursor).
-      this.vimState.cursors = resultingCursors;
     }
   }
 

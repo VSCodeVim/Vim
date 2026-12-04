@@ -24,12 +24,8 @@ export class YankCommand extends ExCommand {
       vimState.recordedState.registerName = this.arguments.register;
     }
 
-    const cursorPosition = vimState.cursorStopPosition;
-
-    await new YankOperator().run(vimState, start.getLineBegin(), end.getLineEnd());
-
-    // YankOperator moves the cursor - undo that
-    vimState.cursorStopPosition = cursorPosition;
+    // Ignore where YankOperator would put the cursor: :yank doesn't move it
+    await new YankOperator().run(vimState, start.getLineBegin(), end.getLineEnd(), vimState.cursor);
   }
 
   async execute(vimState: VimState): Promise<void> {

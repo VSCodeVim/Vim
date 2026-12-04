@@ -120,6 +120,23 @@ suite('Multicursor', () => {
     });
   });
 
+  suite('Operators', () => {
+    newTest({
+      title: 'y moves each cursor to the start of its own yanked text',
+      start: ['foo b|ar', 'foo ba|r'],
+      keysPressed: 'yb',
+      end: ['foo |bar', 'foo |bar'],
+    });
+
+    newTest({
+      title: 'gr with an empty register keeps every cursor',
+      config: { replaceWithRegister: true },
+      start: ['f|oo', 'b|ar'],
+      keysPressed: 'grr',
+      end: ['f|oo', 'b|ar'],
+    });
+  });
+
   suite('Replace', () => {
     newTest({
       title: 'r (Normal mode)',
