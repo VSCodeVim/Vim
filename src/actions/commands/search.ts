@@ -235,12 +235,23 @@ abstract class SearchObject extends TextObject {
   override modes = [Mode.Normal, Mode.Visual, Mode.VisualBlock];
   protected abstract readonly direction: SearchDirection;
 
-  protected override adjustCursor(cursor: Cursor, result: IMovement, lastIteration: boolean) {
-    // With a count, each iteration searches on from the end of the match the previous one selected.
-    return lastIteration ? cursor : new Cursor(result.start, result.stop);
+  /**
+   * With a count, selects the count-th match, counting the one `gn` alone would select as the first,
+   * like Vim. It doesn't extend the selection over the matches in between.
+   */
+  public override async execActionWithCount(
+    cursor: Cursor,
+    vimState: VimState,
+    count: number,
+  ): Promise<IMovement> {
+    return this.selectMatch(cursor, vimState, Math.max(count, 1));
   }
 
   public async execAction(cursor: Cursor, vimState: VimState): Promise<IMovement> {
+    return this.selectMatch(cursor, vimState, 1);
+  }
+
+  private async selectMatch(cursor: Cursor, vimState: VimState, count: number): Promise<IMovement> {
     const searchState = globalState.searchState;
     if (!searchState || searchState.searchString === '') {
       return failedMovement(cursor);
@@ -268,6 +279,19 @@ abstract class SearchObject extends TextObject {
     if (result === undefined) {
       // Try to search for the next word
       result = newSearchState.getNextSearchMatchRange(vimState, cursor.stop);
+      if (result === undefined) {
+        return failedMovement(cursor);
+      }
+    }
+
+    if (count > 1) {
+      // The match after (or before, for `gN`) that one is relative index 0.
+      result = newSearchState.getNextSearchMatchRange(
+        vimState,
+        result.range.start,
+        SearchDirection.Forward,
+        count - 2,
+      );
       if (result === undefined) {
         return failedMovement(cursor);
       }
