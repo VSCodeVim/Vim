@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import { Position } from 'vscode';
 import { Cursor } from './common/motion/cursor';
 import { configuration } from './configuration/configuration';
-import { visualBlockGetBottomRightPosition, visualBlockGetTopLeftPosition } from './mode/mode';
+import { visualBlockBounds } from './mode/mode';
 import { VimState } from './state/vimState';
 import { Logger } from './util/logger';
 import { clamp } from './util/util';
@@ -221,8 +221,7 @@ export class TextEditor {
 
     cursor ??= vimState.cursor;
 
-    const topLeft = visualBlockGetTopLeftPosition(cursor.start, cursor.stop);
-    const bottomRight = visualBlockGetBottomRightPosition(cursor.start, cursor.stop);
+    const { topLeft, bottomRight } = visualBlockBounds(cursor);
 
     const [itrStart, itrEnd] = reverse
       ? [bottomRight.line, topLeft.line]

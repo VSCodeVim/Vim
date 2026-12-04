@@ -1,7 +1,7 @@
 import { Position, Range } from 'vscode';
 import { Cursor } from '../../common/motion/cursor';
 import { PositionDiff, sorted } from '../../common/motion/position';
-import { DotCommandStatus, Mode, visualBlockGetTopLeftPosition } from '../../mode/mode';
+import { DotCommandStatus, Mode, visualBlockBounds } from '../../mode/mode';
 import { ModeDataFor } from '../../mode/modeData';
 import { VimState } from '../../state/vimState';
 import { TextEditor } from '../../textEditor';
@@ -174,11 +174,7 @@ class ReplaceCharacterVisualBlock extends BaseCommand {
       });
     }
 
-    vimState.cursors = [
-      Cursor.atPosition(
-        visualBlockGetTopLeftPosition(vimState.cursorStopPosition, vimState.cursorStartPosition),
-      ),
-    ];
+    vimState.cursors = [Cursor.atPosition(visualBlockBounds(vimState.cursor).topLeft)];
     await vimState.setCurrentMode(Mode.Normal);
   }
 }

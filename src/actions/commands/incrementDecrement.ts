@@ -2,12 +2,7 @@ import { Position, Range } from 'vscode';
 import { Cursor } from '../../common/motion/cursor';
 import { PositionDiff, sorted } from '../../common/motion/position';
 import { NumericString } from '../../common/number/numericString';
-import {
-  Mode,
-  isVisualMode,
-  visualBlockGetBottomRightPosition,
-  visualBlockGetTopLeftPosition,
-} from '../../mode/mode';
+import { Mode, isVisualMode, visualBlockBounds } from '../../mode/mode';
 import { VimState } from '../../state/vimState';
 import { TextEditor } from '../../textEditor';
 import { BaseCommand, RegisterAction } from '../base';
@@ -154,8 +149,7 @@ abstract class IncrementDecrementNumberAction extends BaseCommand {
       }
 
       case Mode.VisualBlock: {
-        const topLeft = visualBlockGetTopLeftPosition(start, stop);
-        const bottomRight = visualBlockGetBottomRightPosition(start, stop);
+        const { topLeft, bottomRight } = visualBlockBounds(vimState.cursor);
         for (let line = topLeft.line; line <= bottomRight.line; line++) {
           ranges.push(
             new Cursor(

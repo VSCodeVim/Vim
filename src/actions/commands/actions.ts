@@ -15,12 +15,7 @@ import { shouldWrapKey } from '../wrapping';
 import { ExCommandLine, SearchCommandLine } from './../../cmd_line/commandLine';
 import { earlierOf, laterOf, PositionDiff, sorted } from './../../common/motion/position';
 import { configuration } from './../../configuration/configuration';
-import {
-  isVisualMode,
-  Mode,
-  visualBlockGetBottomRightPosition,
-  visualBlockGetTopLeftPosition,
-} from './../../mode/mode';
+import { isVisualMode, Mode, visualBlockBounds } from './../../mode/mode';
 import { Register, RegisterMode } from './../../register/register';
 import { TextEditor } from './../../textEditor';
 import { BaseCommand, RegisterAction } from './../base';
@@ -606,11 +601,7 @@ class VisualBlockDelete extends BaseCommand {
     vimState.currentRegisterMode = RegisterMode.BlockWise;
     Register.put(vimState, text, this.multicursorIndex, true);
 
-    vimState.cursors = [
-      Cursor.atPosition(
-        visualBlockGetTopLeftPosition(vimState.cursorStopPosition, vimState.cursorStartPosition),
-      ),
-    ];
+    vimState.cursors = [Cursor.atPosition(visualBlockBounds(vimState.cursor).topLeft)];
     await vimState.setCurrentMode(Mode.Normal);
   }
 }
@@ -633,10 +624,7 @@ class VisualBlockDeleteToLineEnd extends BaseCommand {
       });
     }
 
-    const topLeft = visualBlockGetTopLeftPosition(
-      vimState.cursorStopPosition,
-      vimState.cursorStartPosition,
-    );
+    const { topLeft } = visualBlockBounds(vimState.cursor);
 
     const text = lines.length === 1 ? lines[0] : lines.join('\n');
     Register.put(vimState, text, this.multicursorIndex, true);
@@ -683,10 +671,8 @@ class VisualBlockChange extends BaseCommand {
     const cursors: Cursor[] = [];
     const lines: string[] = [];
     for (const cursor of vimState.cursors) {
-      const width =
-        1 +
-        visualBlockGetBottomRightPosition(cursor.start, cursor.stop).character -
-        visualBlockGetTopLeftPosition(cursor.start, cursor.stop).character;
+      const { topLeft, bottomRight } = visualBlockBounds(cursor);
+      const width = 1 + bottomRight.character - topLeft.character;
       for (const { line, start, end } of TextEditor.iterateLinesInBlock(vimState, cursor)) {
         // TODO: is this behavior consistent with similar actions like VisualBlock `d`?
         lines.push(line.padEnd(width, ' '));

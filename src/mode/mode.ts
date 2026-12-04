@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
 import { Position } from 'vscode';
 
+import { Cursor } from '../common/motion/cursor';
+
 export enum Mode {
   Normal,
   Insert,
@@ -81,10 +83,21 @@ export function getCursorStyle(cursorType: VSCodeVimCursorType) {
   }
 }
 
-export function visualBlockGetTopLeftPosition(start: Position, stop: Position): Position {
-  return new Position(Math.min(start.line, stop.line), Math.min(start.character, stop.character));
-}
-
-export function visualBlockGetBottomRightPosition(start: Position, stop: Position): Position {
-  return new Position(Math.max(start.line, stop.line), Math.max(start.character, stop.character));
+/**
+ * The top-left and bottom-right corners of the Visual Block selection spanned by `cursor`
+ */
+export function visualBlockBounds({ start, stop }: Cursor): {
+  topLeft: Position;
+  bottomRight: Position;
+} {
+  return {
+    topLeft: new Position(
+      Math.min(start.line, stop.line),
+      Math.min(start.character, stop.character),
+    ),
+    bottomRight: new Position(
+      Math.max(start.line, stop.line),
+      Math.max(start.character, stop.character),
+    ),
+  };
 }
