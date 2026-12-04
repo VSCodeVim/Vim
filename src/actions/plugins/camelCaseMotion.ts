@@ -9,22 +9,14 @@ import { BaseMovement, IMovement } from '../baseMotion';
 import { ChangeOperator } from '../operator';
 
 abstract class CamelCaseBaseMovement extends BaseMovement {
-  public override doesActionApply(vimState: VimState, keysPressed: string[]) {
-    return configuration.camelCaseMotion.enable && super.doesActionApply(vimState, keysPressed);
-  }
-
-  public override couldActionApply(vimState: VimState, keysPressed: string[]) {
-    return configuration.camelCaseMotion.enable && super.couldActionApply(vimState, keysPressed);
+  protected override isEnabled(): boolean {
+    return configuration.camelCaseMotion.enable;
   }
 }
 
 abstract class CamelCaseTextObjectMovement extends TextObject {
-  public override doesActionApply(vimState: VimState, keysPressed: string[]) {
-    return configuration.camelCaseMotion.enable && super.doesActionApply(vimState, keysPressed);
-  }
-
-  public override couldActionApply(vimState: VimState, keysPressed: string[]) {
-    return configuration.camelCaseMotion.enable && super.couldActionApply(vimState, keysPressed);
+  protected override isEnabled(): boolean {
+    return configuration.camelCaseMotion.enable;
   }
 }
 

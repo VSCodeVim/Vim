@@ -201,10 +201,8 @@ abstract class BasePythonMovement extends BaseMovement {
   abstract direction: Direction;
   abstract edge: Edge;
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return (
-      super.doesActionApply(vimState, keysPressed) && vimState.document.languageId === 'python'
-    );
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.document.languageId === 'python';
   }
 
   public override async execAction(

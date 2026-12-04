@@ -23,47 +23,34 @@ export abstract class BaseOperator extends BaseAction {
   override createsUndoPoint = true;
 
   public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    if (this.doesRepeatedOperatorApply(vimState, keysPressed)) {
-      return true;
-    }
-    if (!this.modes.includes(vimState.currentMode)) {
-      return false;
-    }
-    if (!BaseAction.CompareKeypressSequence(this.keys, keysPressed)) {
-      return false;
-    }
-    if (this instanceof BaseOperator && vimState.recordedState.operator) {
-      return false;
-    }
-
-    return true;
+    return (
+      this.doesRepeatedOperatorApply(vimState, keysPressed) ||
+      (super.doesActionApply(vimState, keysPressed) &&
+        vimState.recordedState.operator === undefined)
+    );
   }
 
   public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    if (!this.modes.includes(vimState.currentMode)) {
-      return false;
-    }
-    if (!BaseAction.CompareKeypressSequence(this.keys.slice(0, keysPressed.length), keysPressed)) {
-      return false;
-    }
-    if (this instanceof BaseOperator && vimState.recordedState.operator) {
-      return false;
-    }
-
-    return true;
+    return (
+      super.couldActionApply(vimState, keysPressed) && vimState.recordedState.operator === undefined
+    );
   }
 
-  public doesRepeatedOperatorApply(vimState: VimState, keysPressed: string[]) {
+  /**
+   * Is this the second key of a doubled operator that acts on lines, like the second `d` of `dd`?
+   */
+  private doesRepeatedOperatorApply(vimState: VimState, keysPressed: string[]): boolean {
     const nonCountActions = vimState.recordedState.actionsRun.filter((x) => x.name !== 'cmd_num');
     const prevAction = nonCountActions.at(-1);
     return (
       keysPressed.length === 1 &&
-      prevAction &&
+      prevAction !== undefined &&
       this.modes.includes(vimState.currentMode) &&
       // The previous action is the same as the one we're testing
       prevAction.constructor === this.constructor &&
       // The key pressed is the same as the previous action's last key.
-      BaseAction.CompareKeypressSequence(prevAction.keysPressed.slice(-1), keysPressed)
+      BaseAction.CompareKeypressSequence(prevAction.keysPressed.slice(-1), keysPressed) &&
+      this.isEnabled(vimState, keysPressed)
     );
   }
 
@@ -317,8 +304,8 @@ class ChangeOperatorSVisual extends BaseOperator {
   public modes = [Mode.Visual, Mode.VisualLine];
 
   // Don't clash with Sneak plugin
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return super.doesActionApply(vimState, keysPressed) && !configuration.sneak;
+  protected override isEnabled(): boolean {
+    return !configuration.sneak;
   }
 
   public async run(vimState: VimState, start: Position, end: Position): Promise<void> {

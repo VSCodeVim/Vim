@@ -98,22 +98,9 @@ export class CommandNumber extends BaseCommand {
     }
   }
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    const isZero = keysPressed[0] === '0';
-
-    return (
-      super.doesActionApply(vimState, keysPressed) &&
-      ((isZero && vimState.recordedState.count > 0) || !isZero)
-    );
-  }
-
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    const isZero = keysPressed[0] === '0';
-
-    return (
-      super.couldActionApply(vimState, keysPressed) &&
-      ((isZero && vimState.recordedState.count > 0) || !isZero)
-    );
+  protected override isEnabled(vimState: VimState, keysPressed: readonly string[]): boolean {
+    // Without a count, 0 is a motion
+    return keysPressed[0] !== '0' || vimState.recordedState.count > 0;
   }
 }
 
@@ -520,12 +507,8 @@ class ChangeLine extends BaseCommand {
   }
 
   // Don't clash with sneak
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return super.doesActionApply(vimState, keysPressed) && !configuration.sneak;
-  }
-
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return super.couldActionApply(vimState, keysPressed) && !configuration.sneak;
+  protected override isEnabled(): boolean {
+    return !configuration.sneak;
   }
 }
 
@@ -939,8 +922,8 @@ class VisualChangeLine_2 extends BaseCommand {
   modes = [Mode.Visual, Mode.VisualLine];
   keys = ['S'];
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return !configuration.surround && super.doesActionApply(vimState, keysPressed);
+  protected override isEnabled(): boolean {
+    return !configuration.surround;
   }
 
   public override async exec(position: Position, vimState: VimState): Promise<void> {
@@ -972,20 +955,8 @@ class ChangeChar extends BaseCommand {
   }
 
   // Don't clash with surround or sneak modes!
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return (
-      super.doesActionApply(vimState, keysPressed) &&
-      !configuration.sneak &&
-      !vimState.recordedState.operator
-    );
-  }
-
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return (
-      super.couldActionApply(vimState, keysPressed) &&
-      !configuration.sneak &&
-      !vimState.recordedState.operator
-    );
+  protected override isEnabled(vimState: VimState): boolean {
+    return !configuration.sneak && vimState.recordedState.operator === undefined;
   }
 }
 
@@ -1007,12 +978,9 @@ class ToggleCaseAndMoveForward extends BaseCommand {
     return newText;
   }
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    if (configuration.tildeop && !isVisualMode(vimState.currentMode)) {
-      return false;
-    }
-
-    return super.doesActionApply(vimState, keysPressed);
+  protected override isEnabled(vimState: VimState): boolean {
+    // With 'tildeop', ~ in Normal mode is an operator
+    return !configuration.tildeop || isVisualMode(vimState.currentMode);
   }
 
   public override async exec(position: Position, vimState: VimState): Promise<void> {
