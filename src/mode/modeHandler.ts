@@ -348,16 +348,41 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
 
     if (selection) {
       let newPosition = selection.active;
+      const lineEnd = newPosition.getLineEnd();
+
+      // VS Code reports mouse positions (and even small selections) in the empty space
+      // past the end of the line, but Vim has no position there - the cursor belongs on
+      // the last character of the line and such a selection contains no characters.
+      const selectionStartsPastEol =
+        !selection.isEmpty &&
+        selection.anchor.line === selection.active.line &&
+        Math.min(selection.active.character, selection.anchor.character) >= lineEnd.character;
+
+      // After a click past EOL we moved the cursor onto the last character of the line;
+      // VS Code may then re-anchor the drag to that character, reporting a tiny forward
+      // selection from the last character to/past EOL. That "selection" only covers the
+      // phantom EOL position, so treat it like the original click.
+      const isReanchoredEolDrag =
+        this.lastClickWasPastEol &&
+        !selection.isEmpty &&
+        selection.anchor.line === selection.active.line &&
+        selection.anchor.character === Math.max(lineEnd.character - 1, 0) &&
+        selection.active.isAfter(selection.anchor);
 
       // Only check on a click, not a full selection (to prevent clicking past EOL)
-      if (newPosition.character >= newPosition.getLineEnd().character && selection.isEmpty) {
+      if (
+        (newPosition.character >= lineEnd.character && selection.isEmpty) ||
+        selectionStartsPastEol ||
+        isReanchoredEolDrag
+      ) {
         if (this.vimState.currentMode !== Mode.Insert) {
           this.lastClickWasPastEol = true;
 
           // This prevents you from mouse clicking past the EOL
-          newPosition = newPosition.withColumn(Math.max(newPosition.getLineEnd().character - 1, 0));
+          newPosition = newPosition.withColumn(Math.max(lineEnd.character - 1, 0));
 
-          // Switch back to normal mode since it was a click not a selection
+          // Switch back to normal mode since it was a click/drag in empty space, not a
+          // real selection
           await this.setCurrentMode(Mode.Normal);
 
           toDraw = true;
@@ -366,15 +391,26 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
         this.lastClickWasPastEol = false;
       }
 
+      if (
+        !selection.isEmpty &&
+        newPosition.character > lineEnd.character &&
+        this.vimState.currentMode !== Mode.Insert
+      ) {
+        // The drag ends in the empty space past the end of the line. Clamp the position to
+        // EOL so that the visual selection doesn't extend onto the phantom position after
+        // the last character (which would, for example, make `x` delete the newline).
+        newPosition = lineEnd;
+      }
+
       this.vimState.cursorStopPosition = newPosition;
       this.vimState.cursorStartPosition = newPosition;
       this.vimState.desiredColumn = newPosition.character;
 
       // start visual mode?
       if (
-        selection.anchor.line === selection.active.line &&
-        Math.min(selection.active.character, selection.anchor.character) >=
-          newPosition.getLineEnd().character
+        isReanchoredEolDrag ||
+        (selection.anchor.line === selection.active.line &&
+          Math.min(selection.active.character, selection.anchor.character) >= lineEnd.character)
       ) {
         // This prevents you from selecting EOL
       } else if (!selection.anchor.isEqual(selection.active)) {
