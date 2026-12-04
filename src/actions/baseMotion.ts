@@ -1,5 +1,5 @@
 import { Position } from 'vscode';
-import { Cursor } from '../common/motion/cursor';
+import { ReadonlyCursor } from '../common/motion/cursor';
 import { Mode } from '../mode/mode';
 import { VimState } from '../state/vimState';
 import { clamp } from '../util/util';
@@ -35,7 +35,7 @@ export interface IMovement {
   removed?: boolean;
 }
 
-export function failedMovement(cursor: Cursor): IMovement {
+export function failedMovement(cursor: ReadonlyCursor): IMovement {
   return {
     start: cursor.start,
     stop: cursor.stop,
@@ -82,7 +82,7 @@ export abstract class BaseMovement extends BaseAction {
    * visual selection work. For example, V}}
    */
   public async execAction(
-    { stop: position }: Cursor,
+    { stop: position }: ReadonlyCursor,
     vimState: VimState,
     firstIteration: boolean,
     lastIteration: boolean,
@@ -96,7 +96,7 @@ export abstract class BaseMovement extends BaseAction {
    * Some movements operate over different ranges when used for operators.
    */
   protected async execActionForOperator(
-    cursor: Cursor,
+    cursor: ReadonlyCursor,
     vimState: VimState,
     firstIteration: boolean,
     lastIteration: boolean,
@@ -110,7 +110,7 @@ export abstract class BaseMovement extends BaseAction {
    * count: the number prefix the user entered, or 0 if they didn't enter one.
    */
   public async execActionWithCount(
-    cursor: Cursor,
+    cursor: ReadonlyCursor,
     vimState: VimState,
     count: number,
   ): Promise<Position | IMovement> {
@@ -158,7 +158,11 @@ export abstract class BaseMovement extends BaseAction {
   /**
    * Returns the cursor that the next iteration of a counted movement starts from.
    */
-  protected adjustCursor(cursor: Cursor, result: IMovement, lastIteration: boolean): Cursor {
+  protected adjustCursor(
+    cursor: ReadonlyCursor,
+    result: IMovement,
+    lastIteration: boolean,
+  ): ReadonlyCursor {
     if (!lastIteration) {
       cursor = cursor.withNewStop(result.stop.getRightThroughLineBreaks());
     }

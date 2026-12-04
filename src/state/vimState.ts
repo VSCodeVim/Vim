@@ -6,7 +6,7 @@ import { IMovement } from '../actions/baseMotion';
 import { IEasyMotion } from '../actions/plugins/easymotion/types';
 import { SurroundState } from '../actions/plugins/surround';
 import { ExCommandLine, SearchCommandLine } from '../cmd_line/commandLine';
-import { Cursor } from '../common/motion/cursor';
+import { Cursor, ReadonlyCursor } from '../common/motion/cursor';
 import { configuration } from '../configuration/configuration';
 import { DotCommandStatus, Mode, NormalCommandState } from '../mode/mode';
 import { ModeData } from '../mode/modeData';
@@ -24,7 +24,7 @@ interface IInputMethodSwitcher {
 
 interface IBaseMovement {
   execActionWithCount(
-    cursor: Cursor,
+    cursor: ReadonlyCursor,
     vimState: VimState,
     count: number,
   ): Promise<Position | IMovement>;
@@ -150,6 +150,9 @@ export class VimState implements vscode.Disposable {
 
   /**
    * The position of every cursor. Will never be empty.
+   *
+   * These cursors belong to VimState: the setters store copies, so a cursor passed in can't move
+   * one of these by being changed later, and vice versa.
    */
   private _cursors: Cursor[] = [Cursor.atPosition(new Position(0, 0))];
 
@@ -161,14 +164,14 @@ export class VimState implements vscode.Disposable {
   public get cursor(): Cursor {
     return this._cursors[0];
   }
-  public set cursor(value: Cursor) {
-    this._cursors[0] = value;
+  public set cursor(value: ReadonlyCursor) {
+    this._cursors[0] = value.clone();
   }
 
   public get cursors(): Cursor[] {
     return this._cursors;
   }
-  public set cursors(value: readonly Cursor[]) {
+  public set cursors(value: readonly ReadonlyCursor[]) {
     if (value.length === 0) {
       Logger.warn('Tried to set VimState.cursors to an empty array');
       return;
@@ -181,21 +184,22 @@ export class VimState implements vscode.Disposable {
       }
 
       // use a map to ensure no two cursors are at the same location.
-      map.set(cursor.toString(), cursor);
+      map.set(cursor.toString(), cursor.clone());
     }
 
     this._cursors = [...map.values()];
   }
 
   /**
-   * Initial state of cursors prior to any action being performed
+   * Initial state of cursors prior to any action being performed. A snapshot: it doesn't follow the
+   * cursors as they move.
    */
-  private _cursorsInitialState!: readonly Cursor[];
-  public get cursorsInitialState(): readonly Cursor[] {
+  private _cursorsInitialState!: readonly ReadonlyCursor[];
+  public get cursorsInitialState(): readonly ReadonlyCursor[] {
     return this._cursorsInitialState;
   }
-  public set cursorsInitialState(cursors: readonly Cursor[]) {
-    this._cursorsInitialState = [...cursors];
+  public set cursorsInitialState(cursors: readonly ReadonlyCursor[]) {
+    this._cursorsInitialState = cursors.map((cursor) => cursor.clone());
   }
 
   /**

@@ -1,5 +1,5 @@
 import { Position } from 'vscode';
-import { Cursor } from '../../common/motion/cursor';
+import { ReadonlyCursor } from '../../common/motion/cursor';
 import { configuration } from '../../configuration/configuration';
 import { Mode } from '../../mode/mode';
 import { VimState } from '../../state/vimState';
@@ -27,7 +27,7 @@ class MoveCamelCaseWordBegin extends CamelCaseBaseMovement {
   keys = ['<leader>', 'w'];
 
   public override async execAction(
-    { stop: position }: Cursor,
+    { stop: position }: ReadonlyCursor,
     vimState: VimState,
   ): Promise<Position> {
     if (
@@ -50,14 +50,14 @@ class MoveCamelCaseWordEnd extends CamelCaseBaseMovement {
   keys = ['<leader>', 'e'];
 
   public override async execAction(
-    { stop: position }: Cursor,
+    { stop: position }: ReadonlyCursor,
     vimState: VimState,
   ): Promise<Position> {
     return position.nextWordEnd(vimState.document, { wordType: WordType.CamelCase });
   }
 
   public override async execActionForOperator(
-    { stop: position }: Cursor,
+    { stop: position }: ReadonlyCursor,
     vimState: VimState,
   ): Promise<Position> {
     const end = position.nextWordEnd(vimState.document, { wordType: WordType.CamelCase });
@@ -72,7 +72,7 @@ class MoveBeginningCamelCaseWord extends CamelCaseBaseMovement {
   keys = ['<leader>', 'b'];
 
   public override async execAction(
-    { stop: position }: Cursor,
+    { stop: position }: ReadonlyCursor,
     vimState: VimState,
   ): Promise<Position> {
     return position.prevWordStart(vimState.document, { wordType: WordType.CamelCase });
@@ -85,7 +85,7 @@ class SelectInnerCamelCaseWord extends CamelCaseTextObjectMovement {
   override modes = [Mode.Normal, Mode.Visual];
   keys = ['i', '<leader>', 'w'];
 
-  public async execAction(cursor: Cursor, vimState: VimState): Promise<IMovement> {
+  public async execAction(cursor: ReadonlyCursor, vimState: VimState): Promise<IMovement> {
     const position = cursor.stop;
     let start: Position;
     let stop: Position;

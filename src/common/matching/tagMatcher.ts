@@ -1,6 +1,6 @@
 import { TextDocument } from 'vscode';
 import { TextEditor } from '../../textEditor';
-import { Cursor } from '../motion/cursor';
+import { ReadonlyCursor } from '../motion/cursor';
 
 type Tag = { name: string; type: 'close' | 'open'; startPos: number; endPos: number };
 type MatchedTag = {
@@ -23,7 +23,7 @@ export class TagMatcher {
   closeStart: number | undefined;
   closeEnd: number | undefined;
 
-  constructor(document: TextDocument, cursor: Cursor) {
+  constructor(document: TextDocument, cursor: ReadonlyCursor) {
     const corpus = document.getText();
     let match = TagMatcher.TAG_REGEX.exec(corpus);
     const tags: Tag[] = [];

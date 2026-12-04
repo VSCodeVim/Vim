@@ -1,5 +1,5 @@
 import { Position } from 'vscode';
-import { Cursor } from '../../common/motion/cursor';
+import { ReadonlyCursor } from '../../common/motion/cursor';
 import { VimState } from '../../state/vimState';
 import { BaseMovement, IMovement } from '../baseMotion';
 import { configuration } from './../../configuration/configuration';
@@ -19,7 +19,7 @@ export class SneakForward extends BaseMovement {
   }
 
   public override async execAction(
-    { stop: position }: Cursor,
+    { stop: position }: ReadonlyCursor,
     vimState: VimState,
   ): Promise<Position | IMovement> {
     if (!this.isRepeat) {
@@ -78,7 +78,7 @@ export class SneakBackward extends BaseMovement {
   }
 
   public override async execAction(
-    { stop: position }: Cursor,
+    { stop: position }: ReadonlyCursor,
     vimState: VimState,
   ): Promise<Position | IMovement> {
     if (!this.isRepeat) {

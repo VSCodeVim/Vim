@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 
 import { Position, Range } from 'vscode';
-import { Cursor } from '../../common/motion/cursor';
+import { Cursor, ReadonlyCursor } from '../../common/motion/cursor';
 import { lineCompletionProvider } from '../../completion/lineCompletionProvider';
 import { VimError } from '../../error';
 import { RecordedState } from '../../state/recordedState';
@@ -711,7 +711,7 @@ export class ArrowsInInsertMode extends BaseMovement {
   override modes = [Mode.Insert];
   keys = [['<up>'], ['<down>'], ['<left>'], ['<right>']];
 
-  public override async execAction(cursor: Cursor, vimState: VimState): Promise<Position> {
+  public override async execAction(cursor: ReadonlyCursor, vimState: VimState): Promise<Position> {
     // Moving with the arrow keys in Insert mode "resets" our insertion for the purpose of repeating with dot or `<C-a>`.
     // No matter how we got into Insert mode, repeating will now be done as if we started with `i`.
     // Note that this does not affect macros, which re-construct a list of actions based on keypresses.

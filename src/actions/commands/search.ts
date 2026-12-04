@@ -2,7 +2,7 @@ import * as _ from 'lodash';
 import { escapeRegExp } from 'lodash';
 import { Position, Selection } from 'vscode';
 import { SearchCommandLine } from '../../cmd_line/commandLine';
-import { Cursor } from '../../common/motion/cursor';
+import { Cursor, ReadonlyCursor } from '../../common/motion/cursor';
 import { sorted } from '../../common/motion/position';
 import { configuration } from '../../configuration/configuration';
 import { VimError } from '../../error';
@@ -235,12 +235,16 @@ abstract class SearchObject extends TextObject {
   override modes = [Mode.Normal, Mode.Visual, Mode.VisualBlock];
   protected abstract readonly direction: SearchDirection;
 
-  protected override adjustCursor(cursor: Cursor, result: IMovement, lastIteration: boolean) {
+  protected override adjustCursor(
+    cursor: ReadonlyCursor,
+    result: IMovement,
+    lastIteration: boolean,
+  ) {
     // With a count, each iteration searches on from the end of the match the previous one selected.
     return lastIteration ? cursor : new Cursor(result.start, result.stop);
   }
 
-  public async execAction(cursor: Cursor, vimState: VimState): Promise<IMovement> {
+  public async execAction(cursor: ReadonlyCursor, vimState: VimState): Promise<IMovement> {
     const searchState = globalState.searchState;
     if (!searchState || searchState.searchString === '') {
       return failedMovement(cursor);
@@ -292,7 +296,7 @@ abstract class SearchObject extends TextObject {
   }
 
   public override async execActionForOperator(
-    cursor: Cursor,
+    cursor: ReadonlyCursor,
     vimState: VimState,
   ): Promise<IMovement> {
     return this.execAction(cursor, vimState);

@@ -11,7 +11,7 @@ import {
   MoveAroundSquareBracket,
   MoveAroundTag,
 } from '../actions/motion';
-import { Cursor } from '../common/motion/cursor';
+import { Cursor, ReadonlyCursor } from '../common/motion/cursor';
 import { Mode } from '../mode/mode';
 import { RegisterMode } from '../register/register';
 import { VimState } from '../state/vimState';
@@ -23,7 +23,7 @@ export abstract class TextObject extends BaseMovement {
   override modes = [Mode.Normal, Mode.Visual, Mode.VisualBlock];
 
   public override async execActionForOperator(
-    cursor: Cursor,
+    cursor: ReadonlyCursor,
     vimState: VimState,
   ): Promise<IMovement> {
     const res = await this.execAction(cursor, vimState);
@@ -35,14 +35,17 @@ export abstract class TextObject extends BaseMovement {
     return res;
   }
 
-  public abstract override execAction(cursor: Cursor, vimState: VimState): Promise<IMovement>;
+  public abstract override execAction(
+    cursor: ReadonlyCursor,
+    vimState: VimState,
+  ): Promise<IMovement>;
 }
 
 @RegisterAction
 export class SelectWord extends TextObject {
   keys = ['a', 'w'];
 
-  public async execAction(cursor: Cursor, vimState: VimState): Promise<IMovement> {
+  public async execAction(cursor: ReadonlyCursor, vimState: VimState): Promise<IMovement> {
     const position = cursor.stop;
     let start: Position;
     let stop: Position;
@@ -104,7 +107,7 @@ export class SelectWord extends TextObject {
 export class SelectABigWord extends TextObject {
   keys = ['a', 'W'];
 
-  public async execAction(cursor: Cursor, vimState: VimState): Promise<IMovement> {
+  public async execAction(cursor: ReadonlyCursor, vimState: VimState): Promise<IMovement> {
     const position = cursor.stop;
     let start: Position;
     let stop: Position;
@@ -181,7 +184,7 @@ export class SelectAnExpandingBlock extends ExpandingSelection {
   override modes = [Mode.Visual, Mode.VisualLine];
 
   public override async execAction(
-    cursor: Cursor,
+    cursor: ReadonlyCursor,
     vimState: VimState,
     firstIteration: boolean,
     lastIteration: boolean,
@@ -259,7 +262,7 @@ export class SelectInnerWord extends TextObject {
   override modes = [Mode.Normal, Mode.Visual];
   keys = ['i', 'w'];
 
-  public async execAction(cursor: Cursor, vimState: VimState): Promise<IMovement> {
+  public async execAction(cursor: ReadonlyCursor, vimState: VimState): Promise<IMovement> {
     const position = cursor.stop;
     let start: Position;
     let stop: Position;
@@ -301,7 +304,7 @@ export class SelectInnerBigWord extends TextObject {
   override modes = [Mode.Normal, Mode.Visual];
   keys = ['i', 'W'];
 
-  public async execAction(cursor: Cursor, vimState: VimState): Promise<IMovement> {
+  public async execAction(cursor: ReadonlyCursor, vimState: VimState): Promise<IMovement> {
     const position = cursor.stop;
     let start: Position;
     let stop: Position;
@@ -348,7 +351,7 @@ export class SelectInnerBigWord extends TextObject {
 export class SelectSentence extends TextObject {
   keys = ['a', 's'];
 
-  public async execAction(cursor: Cursor, vimState: VimState): Promise<IMovement> {
+  public async execAction(cursor: ReadonlyCursor, vimState: VimState): Promise<IMovement> {
     let start: Position;
     let stop: Position;
 
@@ -402,7 +405,7 @@ export class SelectSentence extends TextObject {
 export class SelectInnerSentence extends TextObject {
   keys = ['i', 's'];
 
-  public async execAction(cursor: Cursor, vimState: VimState): Promise<IMovement> {
+  public async execAction(cursor: ReadonlyCursor, vimState: VimState): Promise<IMovement> {
     let start: Position;
     let stop: Position;
 
@@ -442,7 +445,10 @@ export class SelectInnerSentence extends TextObject {
 export class SelectParagraph extends TextObject {
   keys = ['a', 'p'];
 
-  public async execAction({ stop: position }: Cursor, vimState: VimState): Promise<IMovement> {
+  public async execAction(
+    { stop: position }: ReadonlyCursor,
+    vimState: VimState,
+  ): Promise<IMovement> {
     vimState.currentRegisterMode = RegisterMode.LineWise;
 
     let start: Position;
@@ -482,7 +488,10 @@ export class SelectParagraph extends TextObject {
 export class SelectInnerParagraph extends TextObject {
   keys = ['i', 'p'];
 
-  public async execAction({ stop: position }: Cursor, vimState: VimState): Promise<IMovement> {
+  public async execAction(
+    { stop: position }: ReadonlyCursor,
+    vimState: VimState,
+  ): Promise<IMovement> {
     vimState.currentRegisterMode = RegisterMode.LineWise;
 
     let start: Position;
@@ -527,7 +536,10 @@ export class SelectInnerParagraph extends TextObject {
 export class SelectEntire extends TextObject {
   keys = ['a', 'e'];
 
-  public async execAction({ stop: position }: Cursor, vimState: VimState): Promise<IMovement> {
+  public async execAction(
+    { stop: position }: ReadonlyCursor,
+    vimState: VimState,
+  ): Promise<IMovement> {
     const range = TextEditor.getDocumentRange(vimState.document);
     return { start: range.start, stop: range.end };
   }
@@ -537,7 +549,10 @@ export class SelectEntire extends TextObject {
 export class SelectEntireIgnoringLeadingTrailing extends TextObject {
   keys = ['i', 'e'];
 
-  public async execAction({ stop: position }: Cursor, vimState: VimState): Promise<IMovement> {
+  public async execAction(
+    { stop: position }: ReadonlyCursor,
+    vimState: VimState,
+  ): Promise<IMovement> {
     let start: Position = TextEditor.getDocumentBegin();
     let stop: Position = TextEditor.getDocumentEnd(vimState.document);
 

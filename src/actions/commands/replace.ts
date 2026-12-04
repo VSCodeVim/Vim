@@ -1,5 +1,5 @@
 import { Position, Range } from 'vscode';
-import { Cursor } from '../../common/motion/cursor';
+import { Cursor, ReadonlyCursor } from '../../common/motion/cursor';
 import { PositionDiff, sorted } from '../../common/motion/position';
 import { DotCommandStatus, Mode, visualBlockBounds } from '../../mode/mode';
 import { ModeDataFor } from '../../mode/modeData';
@@ -349,7 +349,7 @@ class ArrowsInReplaceMode extends BaseMovement {
   override modes = [Mode.Replace];
   keys = [['<up>'], ['<down>'], ['<left>'], ['<right>']];
 
-  public override async execAction(cursor: Cursor, vimState: VimState): Promise<Position> {
+  public override async execAction(cursor: ReadonlyCursor, vimState: VimState): Promise<Position> {
     // Force an undo point to be created
     vimState.historyTracker.addChange(true);
     vimState.historyTracker.finishCurrentStep();

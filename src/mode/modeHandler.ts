@@ -1013,17 +1013,20 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       movement.multicursorIndex = i;
       recordedState.transformer.cursorIndex = i;
 
+      // A copy, so a motion that returns its cursor as the result can't move the real one
       const result = await movement.execActionWithCount(
-        this.vimState.cursors[i],
+        this.vimState.cursors[i].clone(),
         this.vimState,
         recordedState.count,
       );
+      // Look the cursor up after the motion, in case the motion replaced the cursors
+      const cursor = this.vimState.cursors[i];
 
       if (result instanceof Position) {
-        this.vimState.cursors[i] = this.vimState.cursors[i].withNewStop(result);
-
-        if (!isVisualMode(this.currentMode) && !this.vimState.recordedState.operator) {
-          this.vimState.cursors[i] = this.vimState.cursors[i].withNewStart(result);
+        if (isVisualMode(this.currentMode) || this.vimState.recordedState.operator) {
+          cursor.stop = result;
+        } else {
+          cursor.moveTo(result);
         }
       } else {
         if (result.failed) {
@@ -1034,7 +1037,8 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
         if (result.removed) {
           cursorsToRemove.push(i);
         } else {
-          this.vimState.cursors[i] = new Cursor(result.start, result.stop);
+          cursor.start = result.start;
+          cursor.stop = result.stop;
         }
       }
     }

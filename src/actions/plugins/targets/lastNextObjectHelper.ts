@@ -1,4 +1,4 @@
-import { Cursor } from '../../../common/motion/cursor';
+import { Cursor, ReadonlyCursor } from '../../../common/motion/cursor';
 import { isVisualMode } from '../../../mode/mode';
 import { VimState } from '../../../state/vimState';
 import { Logger } from '../../../util/logger';
@@ -78,7 +78,7 @@ function LastNextObject<T extends MoveInsideCharacter>(type: new () => T, which:
     }
 
     public override async execAction(
-      cursor: Cursor,
+      cursor: ReadonlyCursor,
       vimState: VimState,
       firstIteration: boolean,
       lastIteration: boolean,

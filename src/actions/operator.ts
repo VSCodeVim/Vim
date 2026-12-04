@@ -311,7 +311,7 @@ class FilterOperator extends BaseOperator {
     const newCursor =
       vimState.currentMode === Mode.Normal
         ? Cursor.atPosition(start)
-        : (vimState.cursorsInitialState[this.multicursorIndex ?? 0] ?? cursor);
+        : (vimState.cursorsInitialState[this.multicursorIndex ?? 0]?.clone() ?? cursor);
 
     await vimState.setModeData({
       mode: Mode.CommandlineInProgress,

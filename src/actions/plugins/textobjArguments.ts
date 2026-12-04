@@ -1,5 +1,5 @@
 import { Position, TextDocument } from 'vscode';
-import { Cursor } from '../../common/motion/cursor';
+import { ReadonlyCursor } from '../../common/motion/cursor';
 import { configuration } from '../../configuration/configuration';
 import { Mode } from '../../mode/mode';
 import { VimState } from '../../state/vimState';
@@ -48,7 +48,7 @@ abstract class SelectArgument extends TextObject {
   //     locations for most consistent behaviour, especially in case of
   //     multi-line statements.
 
-  public async execAction(cursor: Cursor, vimState: VimState): Promise<IMovement> {
+  public async execAction(cursor: ReadonlyCursor, vimState: VimState): Promise<IMovement> {
     const position = cursor.stop;
     const failure = failedMovement(cursor);
 
