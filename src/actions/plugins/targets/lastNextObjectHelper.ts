@@ -25,8 +25,8 @@ function LastNextObject<T extends MoveInsideCharacter>(type: new () => T, which:
     // this is just to make sure we won't register anything that we can't handle. see constructor.
     readonly valid: boolean;
 
-    public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-      return this.valid && bracketObjectsEnabled() && super.doesActionApply(vimState, keysPressed);
+    protected override isEnabled(): boolean {
+      return this.valid && bracketObjectsEnabled();
     }
 
     constructor() {

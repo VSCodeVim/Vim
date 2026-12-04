@@ -1034,12 +1034,8 @@ class MoveLineBegin extends BaseMovement {
     return position.getLineBegin();
   }
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return super.doesActionApply(vimState, keysPressed) && vimState.recordedState.count === 0;
-  }
-
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return super.couldActionApply(vimState, keysPressed) && vimState.recordedState.count === 0;
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.recordedState.count === 0;
   }
 }
 
@@ -1214,11 +1210,9 @@ class MoveScreenToRight extends MoveByScreenLine {
   override by: CursorMoveByUnit = 'character';
   override value = 1;
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Don't run if there's an operator because the Sneak plugin uses <operator>z
-    return (
-      super.doesActionApply(vimState, keysPressed) && vimState.recordedState.operator === undefined
-    );
+  // Don't run if there's an operator because the Sneak plugin uses <operator>z
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.recordedState.operator === undefined;
   }
 }
 
@@ -1230,11 +1224,9 @@ class MoveScreenToLeft extends MoveByScreenLine {
   override by: CursorMoveByUnit = 'character';
   override value = 1;
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Don't run if there's an operator because the Sneak plugin uses <operator>z
-    return (
-      super.doesActionApply(vimState, keysPressed) && vimState.recordedState.operator === undefined
-    );
+  // Don't run if there's an operator because the Sneak plugin uses <operator>z
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.recordedState.operator === undefined;
   }
 }
 
@@ -1246,11 +1238,9 @@ class MoveScreenToRightHalf extends MoveByScreenLine {
   override by: CursorMoveByUnit = 'halfLine';
   override value = 1;
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Don't run if there's an operator because the Sneak plugin uses <operator>z
-    return (
-      super.doesActionApply(vimState, keysPressed) && vimState.recordedState.operator === undefined
-    );
+  // Don't run if there's an operator because the Sneak plugin uses <operator>z
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.recordedState.operator === undefined;
   }
 }
 
@@ -1263,11 +1253,9 @@ class MoveScreenToLeftHalf extends MoveByScreenLine {
   override value = 1;
   override isJump = true;
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Don't run if there's an operator because the Sneak plugin uses <operator>z
-    return (
-      super.doesActionApply(vimState, keysPressed) && vimState.recordedState.operator === undefined
-    );
+  // Don't run if there's an operator because the Sneak plugin uses <operator>z
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.recordedState.operator === undefined;
   }
 }
 

@@ -71,8 +71,8 @@ export interface SurroundState {
 }
 
 abstract class SurroundOperator extends BaseOperator {
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return configuration.surround && super.doesActionApply(vimState, keysPressed);
+  protected override isEnabled(): boolean {
+    return configuration.surround;
   }
 }
 
@@ -191,10 +191,14 @@ abstract class CommandSurround extends BaseCommand {
   override runsOnceForEveryCursor() {
     return true;
   }
+
+  protected override isEnabled(): boolean {
+    return configuration.surround;
+  }
+
   public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
     const target = keysPressed[keysPressed.length - 1];
     return (
-      configuration.surround &&
       super.doesActionApply(vimState, keysPressed) &&
       SurroundHelper.edgePairings[target] !== undefined
     );
@@ -300,10 +304,14 @@ class CommandSurroundAddSurrounding extends BaseCommand {
   override runsOnceForEveryCursor() {
     return false;
   }
+
+  protected override isEnabled(): boolean {
+    return configuration.surround;
+  }
+
   public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
     const replacement = keysPressed[keysPressed.length - 1];
     return (
-      configuration.surround &&
       super.doesActionApply(vimState, keysPressed) &&
       replacement !== 't' && // do not run this for surrounding with a tag
       replacement !== '<' &&

@@ -65,7 +65,8 @@ export abstract class BaseAction implements IBaseAction {
 
     return (
       this.modes.includes(vimState.currentMode) &&
-      BaseAction.CompareKeypressSequence(this.keys, keysPressed)
+      BaseAction.CompareKeypressSequence(this.keys, keysPressed) &&
+      this.isEnabled(vimState, keysPressed)
     );
   }
 
@@ -90,6 +91,15 @@ export abstract class BaseAction implements IBaseAction {
       return false;
     }
 
+    return this.isEnabled(vimState, keysPressed);
+  }
+
+  /**
+   * Conditions beyond mode and keys that must hold for this action to apply, such as a setting
+   * that turns it on. `doesActionApply` and `couldActionApply` both check this once the mode and
+   * keys match, so `keysPressed` may be only a prefix of this action's keys.
+   */
+  protected isEnabled(vimState: VimState, keysPressed: readonly string[]): boolean {
     return true;
   }
 

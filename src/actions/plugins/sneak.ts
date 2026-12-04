@@ -12,14 +12,9 @@ export class SneakForward extends BaseMovement {
   ];
   override isJump = true;
 
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
+  protected override isEnabled(vimState: VimState, keysPressed: readonly string[]): boolean {
     const startingLetter = vimState.recordedState.operator === undefined ? 's' : 'z';
-
-    return (
-      configuration.sneak &&
-      super.couldActionApply(vimState, keysPressed) &&
-      keysPressed[0] === startingLetter
-    );
+    return configuration.sneak && keysPressed[0] === startingLetter;
   }
 
   public override async execAction(
@@ -76,14 +71,9 @@ export class SneakBackward extends BaseMovement {
   ];
   override isJump = true;
 
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
+  protected override isEnabled(vimState: VimState, keysPressed: readonly string[]): boolean {
     const startingLetter = vimState.recordedState.operator === undefined ? 'S' : 'Z';
-
-    return (
-      configuration.sneak &&
-      super.couldActionApply(vimState, keysPressed) &&
-      keysPressed[0] === startingLetter
-    );
+    return configuration.sneak && keysPressed[0] === startingLetter;
   }
 
   public override async execAction(
