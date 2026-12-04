@@ -269,4 +269,75 @@ suite('Search text objects (gn and gN)', () => {
       endMode: Mode.Insert,
     });
   });
+
+  suite('can handle a count', () => {
+    newTest({
+      title: '2gn selects the second match, counting the one under the cursor',
+      start: ['|foo foo foo foo'],
+      keysPressed: '/foo\n' + '0' + '2gn',
+      end: ['foo [fo|o] foo foo'],
+      endMode: Mode.Visual,
+    });
+
+    newTest({
+      title: '3gn selects the third match',
+      start: ['|foo foo foo foo'],
+      keysPressed: '/foo\n' + '0' + '3gn',
+      end: ['foo foo [fo|o] foo'],
+      endMode: Mode.Visual,
+    });
+
+    newTest({
+      title: '2gn inside a match selects the match after it',
+      start: ['|foo foo foo foo'],
+      keysPressed: '/foo\n' + '0' + '6l' + '2gn',
+      end: ['foo foo [fo|o] foo'],
+      endMode: Mode.Visual,
+    });
+
+    newTest({
+      title: '2gn with single-character matches selects the second one',
+      start: ['|aa'],
+      keysPressed: '/a\n' + '0' + '2gn',
+      end: ['a[|a]'],
+      endMode: Mode.Visual,
+    });
+
+    newTest({
+      title: 'v2gn extends the selection to the end of the second match',
+      start: ['|foo foo foo foo'],
+      keysPressed: '/foo\n' + '0' + '8l' + 'v2gn',
+      end: ['foo foo [foo fo|o]'],
+      endMode: Mode.Visual,
+    });
+
+    newTest({
+      title: 'd2gn deletes only the second match',
+      start: ['|foo foo foo foo'],
+      keysPressed: '/foo\n' + '0' + 'd2gn',
+      end: ['foo | foo foo'],
+    });
+
+    newTest({
+      title: 'd2gN deletes only the second match backward',
+      start: ['|foo foo foo foo'],
+      keysPressed: '/foo\n' + '0' + '12l' + 'd2gN',
+      end: ['foo foo | foo'],
+    });
+
+    newTest({
+      title: 'd3gn wraps around the end of the buffer with wrapscan',
+      start: ['|foo foo foo foo'],
+      keysPressed: '/foo\n' + '0' + '12l' + 'd3gn',
+      end: ['foo | foo foo'],
+    });
+
+    newTest({
+      title: 'd2gn fails without enough matches and nowrapscan',
+      config: { wrapscan: false },
+      start: ['|foo foo foo'],
+      keysPressed: '/foo\n' + '0' + '8l' + 'd2gn',
+      end: ['foo foo |foo'],
+    });
+  });
 });
