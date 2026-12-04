@@ -98,7 +98,10 @@ async function createSearchStateAndMoveToMatch(args: {
   direction: SearchDirection;
   isExact: boolean;
   searchStartCursorPosition: Position;
-  /** Move to the count'th match, staying put if it's past the end of the file without `wrapscan` */
+  /**
+   * Move to the count'th match. Without `wrapscan`, the cursor stays put if that's past the end
+   * of the file, though `searchCurrentSelection` has already left Visual mode.
+   */
   count: number;
 }): Promise<void> {
   const { needle, vimState, isExact } = args;

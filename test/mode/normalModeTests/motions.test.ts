@@ -742,9 +742,9 @@ suite('Motions in Normal Mode', () => {
     newTest({
       title: 'g# with a count searches for the word where the cursor started',
       config,
-      start: ['foo foobar foo |foo'],
+      start: ['foo foo foobar |foo'],
       keysPressed: '2g#',
-      end: ['foo |foobar foo foo'],
+      end: ['foo |foo foobar foo'],
       registers: { '/': 'foo' },
     });
 
