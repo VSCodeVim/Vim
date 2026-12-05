@@ -9,7 +9,7 @@ import { ExCommandLine, SearchCommandLine } from '../cmd_line/commandLine';
 import { Cursor, ReadonlyCursor } from '../common/motion/cursor';
 import { Cursors } from '../common/motion/cursors';
 import { configuration } from '../configuration/configuration';
-import { DotCommandStatus, Mode, NormalCommandState } from '../mode/mode';
+import { DotCommandStatus, isVisualMode, Mode, NormalCommandState } from '../mode/mode';
 import { ModeData } from '../mode/modeData';
 import { Logger } from '../util/logger';
 import { SearchDirection } from '../vimscript/pattern';
@@ -226,6 +226,10 @@ export class VimState implements vscode.Disposable {
   }
 
   public async setCurrentMode(mode: Mode): Promise<void> {
+    if (isVisualMode(mode) && !isVisualMode(this.currentMode)) {
+      this.recordedState.visualCommandStartIndex = this.recordedState.actionsRunPressedKeys.length;
+    }
+
     await this.setModeData(
       mode === Mode.Replace
         ? {
