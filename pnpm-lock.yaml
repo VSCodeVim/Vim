@@ -280,11 +280,11 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0(@types/node@22.20.5)(supports-color@8.1.1)
       prettier:
-        specifier: 3.10.1
-        version: 3.10.1
+        specifier: 3.10.2
+        version: 3.10.2
       prettier-plugin-organize-imports:
         specifier: ^4.3.0
-        version: 4.3.0(prettier@3.10.1)(typescript@6.0.3)
+        version: 4.3.0(prettier@3.10.2)(typescript@6.0.3)
       sinon:
         specifier: 22.1.0
         version: 22.1.0
@@ -2335,8 +2335,8 @@ packages:
       vue-tsc:
         optional: true
 
-  prettier@3.10.1:
-    resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
+  prettier@3.10.2:
+    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -4857,12 +4857,12 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier-plugin-organize-imports@4.3.0(prettier@3.10.1)(typescript@6.0.3):
+  prettier-plugin-organize-imports@4.3.0(prettier@3.10.2)(typescript@6.0.3):
     dependencies:
-      prettier: 3.10.1
+      prettier: 3.10.2
       typescript: 6.0.3
 
-  prettier@3.10.1: {}
+  prettier@3.10.2: {}
 
   process-nextick-args@2.0.1: {}
 
