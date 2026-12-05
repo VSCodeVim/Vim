@@ -113,16 +113,16 @@ class InsertAbove extends BaseCommand {
       await vscode.commands.executeCommand('editor.action.insertLineBefore');
     }
 
-    vimState.cursors = getCursorsAfterSync(vimState.editor);
-    const firstLine = vimState.cursor.start.line;
+    const cursors = getCursorsAfterSync(vimState.editor);
+    const firstLine = cursors[0].start.line;
 
     for (let i = 0; i < count; i++) {
       const line = firstLine + i;
       const newPos = new Position(line, indent.length);
       if (i === 0) {
-        vimState.cursor = Cursor.atPosition(newPos);
+        cursors[0] = Cursor.atPosition(newPos);
       } else {
-        vimState.cursors.push(Cursor.atPosition(newPos));
+        cursors.push(Cursor.atPosition(newPos));
       }
       // The new lines hold nothing but VS Code's indentation
       vimState.recordedState.transformer.addTransformation({
@@ -133,7 +133,7 @@ class InsertAbove extends BaseCommand {
         manuallySetCursorPositions: true,
       });
     }
-    vimState.cursors = vimState.cursors.reverse();
+    vimState.cursors.set(cursors.reverse());
     vimState.isFakeMultiCursor = true;
   }
 }
@@ -153,13 +153,13 @@ class InsertBelow extends BaseCommand {
     for (let i = 0; i < count; i++) {
       await vscode.commands.executeCommand('editor.action.insertLineAfter');
     }
-    vimState.cursors = getCursorsAfterSync(vimState.editor);
+    const cursors = getCursorsAfterSync(vimState.editor);
     // The other new lines get the indentation VS Code gave the last one, where the cursor is
-    const { line: lastLine, character } = vimState.cursorStartPosition;
+    const { line: lastLine, character } = cursors[0].start;
     const indent = vimState.document.lineAt(lastLine).text.slice(0, character);
     for (let i = 1; i < count; i++) {
       const line = lastLine - i;
-      vimState.cursors.push(Cursor.atPosition(new Position(line, character)));
+      cursors.push(Cursor.atPosition(new Position(line, character)));
 
       // Ahhhhhh. We have to manually set cursor position here as we need text
       // transformations AND to set multiple cursors.
@@ -171,7 +171,7 @@ class InsertBelow extends BaseCommand {
         manuallySetCursorPositions: true,
       });
     }
-    vimState.cursors = vimState.cursors.reverse();
+    vimState.cursors.set(cursors.reverse());
     vimState.isFakeMultiCursor = true;
   }
 }
@@ -190,9 +190,9 @@ export class ExitInsertMode extends BaseCommand {
     void vscode.commands.executeCommand('closeParameterHints');
     void vscode.commands.executeCommand('editor.action.inlineSuggest.hide');
 
-    vimState.cursors = vimState.cursors.map((x) => x.withNewStop(x.stop.getLeft()));
+    vimState.cursors.set(vimState.cursors.all.map((x) => x.withNewStop(x.stop.getLeft())));
     if (vimState.returnToInsertAfterCommand && position.character !== 0) {
-      vimState.cursors = vimState.cursors.map((x) => x.withNewStop(x.stop.getRight()));
+      vimState.cursors.set(vimState.cursors.all.map((x) => x.withNewStop(x.stop.getRight())));
     }
 
     const lastActionBeforeEsc =
@@ -266,7 +266,7 @@ export class ExitInsertMode extends BaseCommand {
     }
 
     if (vimState.isFakeMultiCursor) {
-      vimState.cursors = [vimState.cursor];
+      vimState.cursors.collapseTo(vimState.cursor);
       vimState.isFakeMultiCursor = false;
     }
   }

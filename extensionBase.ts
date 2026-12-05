@@ -490,15 +490,17 @@ export async function activate(context: vscode.ExtensionContext, handleLocal: bo
 
         // Make sure no cursors start on the EOL character (which is invalid in normal mode)
         // This can happen if we quit last session in insert mode at the end of the line
-        vimState.cursors = vimState.cursors.map((cursor) => {
-          const eolColumn = vimState.document.lineAt(cursor.stop).text.length;
-          if (cursor.stop.character >= eolColumn) {
-            const character = Math.max(eolColumn - 1, 0);
-            return cursor.withNewStop(cursor.stop.with({ character }));
-          } else {
-            return cursor;
-          }
-        });
+        vimState.cursors.set(
+          vimState.cursors.all.map((cursor) => {
+            const eolColumn = vimState.document.lineAt(cursor.stop).text.length;
+            if (cursor.stop.character >= eolColumn) {
+              const character = Math.max(eolColumn - 1, 0);
+              return cursor.withNewStop(cursor.stop.with({ character }));
+            } else {
+              return cursor;
+            }
+          }),
+        );
       }
 
       // This is called last because getAndUpdateModeHandler() will change cursor

@@ -153,8 +153,10 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       this.vimState.desiredColumn = selections[0].active.character;
     }
 
-    this.vimState.cursors = selections.map(({ active, anchor }) =>
-      active.isBefore(anchor) ? new Cursor(anchor.getLeft(), active) : new Cursor(anchor, active),
+    this.vimState.cursors.set(
+      selections.map(({ active, anchor }) =>
+        active.isBefore(anchor) ? new Cursor(anchor.getLeft(), active) : new Cursor(anchor, active),
+      ),
     );
   }
 
@@ -204,7 +206,9 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     // must have been inserted.
     const isSnippetSelectionChange = () => {
       return e.selections.every((s) => {
-        return this.vimState.cursors.every((c) => !s.contains(new vscode.Range(c.start, c.stop)));
+        return this.vimState.cursors.all.every(
+          (c) => !s.contains(new vscode.Range(c.start, c.stop)),
+        );
       });
     };
 
@@ -217,13 +221,15 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
         allowedModes.push(Mode.Insert, Mode.Replace);
       }
       // Number of selections changed, make sure we know about all of them still
-      this.vimState.cursors = e.textEditor.selections.map(
-        (sel) =>
-          new Cursor(
-            // Adjust the cursor positions because cursors & selections don't match exactly
-            sel.anchor.isAfter(sel.active) ? sel.anchor.getLeft() : sel.anchor,
-            sel.active,
-          ),
+      this.vimState.cursors.set(
+        e.textEditor.selections.map(
+          (sel) =>
+            new Cursor(
+              // Adjust the cursor positions because cursors & selections don't match exactly
+              sel.anchor.isAfter(sel.active) ? sel.anchor.getLeft() : sel.anchor,
+              sel.active,
+            ),
+        ),
       );
       if (
         e.selections.some((s) => !s.anchor.isEqual(s.active)) &&
@@ -484,7 +490,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       key = '<D-d>';
     }
 
-    this.vimState.cursorsInitialState = this.vimState.cursors;
+    this.vimState.cursorsInitialState = this.vimState.cursors.snapshot();
     this.vimState.recordedState.commandList.push(key);
 
     const oldMode = this.vimState.currentMode;
@@ -750,14 +756,18 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     // to the right. So here we shift it back by one so that our actions have our correct
     // position instead of the position sent to VSCode.
     if (this.vimState.currentMode === Mode.Visual) {
-      this.vimState.cursors = this.vimState.cursors.map((c) =>
-        c.start.isBefore(c.stop) ? c.withNewStop(c.stop.getLeftThroughLineBreaks(true)) : c,
+      this.vimState.cursors.set(
+        this.vimState.cursors.all.map((c) =>
+          c.start.isBefore(c.stop) ? c.withNewStop(c.stop.getLeftThroughLineBreaks(true)) : c,
+        ),
       );
     }
 
     // Make sure all cursors are within the document's bounds before running any action
     // It's not 100% clear to me that this is the correct place to do this, but it should solve a lot of issues
-    this.vimState.cursors = this.vimState.cursors.map((c) => c.validate(this.vimState.document));
+    this.vimState.cursors.set(
+      this.vimState.cursors.all.map((c) => c.validate(this.vimState.document)),
+    );
 
     let ranRepeatableAction = false;
     let ranAction = false;
@@ -877,14 +887,16 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     // right now that all steps that need that position have already run. On the next action
     // we will shift it back again on the start of 'runAction'.
     if (this.vimState.currentMode === Mode.Visual) {
-      this.vimState.cursors = this.vimState.cursors.map((c) =>
-        c.start.isBeforeOrEqual(c.stop)
-          ? c.withNewStop(
-              c.stop.isLineEnd(this.vimState.document)
-                ? c.stop.getRightThroughLineBreaks()
-                : c.stop.getRight(),
-            )
-          : c,
+      this.vimState.cursors.set(
+        this.vimState.cursors.all.map((c) =>
+          c.start.isBeforeOrEqual(c.stop)
+            ? c.withNewStop(
+                c.stop.isLineEnd(this.vimState.document)
+                  ? c.stop.getRightThroughLineBreaks()
+                  : c.stop.getRight(),
+              )
+            : c,
+        ),
       );
     }
 
@@ -901,8 +913,8 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
         if (this.vimState.actionCount > 0) {
           // The command ran in Normal mode, so collapse the cursors like Normal mode does below.
           // Otherwise motions like `G` and `gg` leave a selection behind in Insert mode.
-          this.vimState.cursors = this.vimState.cursors.map((cursor) =>
-            Cursor.atPosition(cursor.stop),
+          this.vimState.cursors.set(
+            this.vimState.cursors.all.map((cursor) => Cursor.atPosition(cursor.stop)),
           );
           await this.setCurrentMode(Mode.Insert);
         } else {
@@ -944,7 +956,9 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
 
     // If we're in Normal mode, collapse each cursor down to one character
     if (this.currentMode === Mode.Normal) {
-      this.vimState.cursors = this.vimState.cursors.map((cursor) => Cursor.atPosition(cursor.stop));
+      this.vimState.cursors.set(
+        this.vimState.cursors.all.map((cursor) => Cursor.atPosition(cursor.stop)),
+      );
     }
 
     // Ensure cursors are within bounds
@@ -952,41 +966,43 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       !this.vimState.document.isClosed &&
       this.vimState.editor === vscode.window.activeTextEditor
     ) {
-      this.vimState.cursors = this.vimState.cursors.map((cursor: Cursor) => {
-        cursor = cursor.validate(this.vimState.document);
+      this.vimState.cursors.set(
+        this.vimState.cursors.all.map((cursor: Cursor) => {
+          cursor = cursor.validate(this.vimState.document);
 
-        // Adjust column. When getting from insert into normal mode with <C-o>,
-        // the cursor position should remain even if it is behind the last
-        // character in the line
-        if (
-          !this.vimState.returnToInsertAfterCommand &&
-          (this.vimState.currentMode === Mode.Normal || isVisualMode(this.vimState.currentMode))
-        ) {
-          const currentStopLineLength = TextEditor.getLineLength(cursor.stop.line);
-          const currentStartLineLength = TextEditor.getLineLength(cursor.start.line);
+          // Adjust column. When getting from insert into normal mode with <C-o>,
+          // the cursor position should remain even if it is behind the last
+          // character in the line
+          if (
+            !this.vimState.returnToInsertAfterCommand &&
+            (this.vimState.currentMode === Mode.Normal || isVisualMode(this.vimState.currentMode))
+          ) {
+            const currentStopLineLength = TextEditor.getLineLength(cursor.stop.line);
+            const currentStartLineLength = TextEditor.getLineLength(cursor.start.line);
 
-          // When in visual mode you can move the cursor past the last character in order
-          // to select that character. We use this offset to allow for that, otherwise
-          // we would consider the position invalid and change it to the left of the last
-          // character.
-          const offsetStartAllowed =
-            isVisualMode(this.vimState.currentMode) && currentStartLineLength > 0 ? 1 : 0;
-          const offsetStopAllowed =
-            isVisualMode(this.vimState.currentMode) && currentStopLineLength > 0 ? 1 : 0;
+            // When in visual mode you can move the cursor past the last character in order
+            // to select that character. We use this offset to allow for that, otherwise
+            // we would consider the position invalid and change it to the left of the last
+            // character.
+            const offsetStartAllowed =
+              isVisualMode(this.vimState.currentMode) && currentStartLineLength > 0 ? 1 : 0;
+            const offsetStopAllowed =
+              isVisualMode(this.vimState.currentMode) && currentStopLineLength > 0 ? 1 : 0;
 
-          if (cursor.start.character >= currentStartLineLength + offsetStartAllowed) {
-            cursor = cursor.withNewStart(
-              cursor.start.withColumn(Math.max(currentStartLineLength - 1, 0)),
-            );
+            if (cursor.start.character >= currentStartLineLength + offsetStartAllowed) {
+              cursor = cursor.withNewStart(
+                cursor.start.withColumn(Math.max(currentStartLineLength - 1, 0)),
+              );
+            }
+            if (cursor.stop.character >= currentStopLineLength + offsetStopAllowed) {
+              cursor = cursor.withNewStop(
+                cursor.stop.withColumn(Math.max(currentStopLineLength - 1, 0)),
+              );
+            }
           }
-          if (cursor.stop.character >= currentStopLineLength + offsetStopAllowed) {
-            cursor = cursor.withNewStop(
-              cursor.stop.withColumn(Math.max(currentStopLineLength - 1, 0)),
-            );
-          }
-        }
-        return cursor;
-      });
+          return cursor;
+        }),
+      );
     }
 
     if (
@@ -1015,12 +1031,12 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
 
       // A copy, so a motion that returns its cursor as the result can't move the real one
       const result = await movement.execActionWithCount(
-        this.vimState.cursors[i].clone(),
+        this.vimState.cursors.all[i].clone(),
         this.vimState,
         recordedState.count,
       );
       // Look the cursor up after the motion, in case the motion replaced the cursors
-      const cursor = this.vimState.cursors[i];
+      const cursor = this.vimState.cursors.all[i];
 
       if (result instanceof Position) {
         if (isVisualMode(this.currentMode) || this.vimState.recordedState.operator) {
@@ -1043,15 +1059,12 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       }
     }
 
-    // Remove the cursors that no longer exist. Remove from the end to the start
-    // so that the index values don't change.
-    for (let i = cursorsToRemove.length - 1; i >= 0; i--) {
-      const idx = cursorsToRemove[i];
-      if (idx !== 0) {
-        // We should never remove the main selection! This shouldn't happen, but just
-        // in case it does, lets protect against it. Remember kids, always use protection!
-        this.vimState.cursors.splice(idx, 1);
-      }
+    // Remove the cursors that no longer exist. We should never remove the main selection! This
+    // shouldn't happen, but just in case it does, lets protect against it.
+    if (cursorsToRemove.length > 0) {
+      this.vimState.cursors.set(
+        this.vimState.cursors.all.filter((_cursor, i) => i === 0 || !cursorsToRemove.includes(i)),
+      );
     }
 
     this.vimState.recordedState.count = 0;
@@ -1081,7 +1094,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     const startingRegisterMode = this.vimState.currentRegisterMode;
 
     const resultingCursors: Cursor[] = [];
-    for (const [i, cursor] of this.vimState.cursors.entries()) {
+    for (const [i, cursor] of this.vimState.cursors.all.entries()) {
       let { start, stop } = cursor;
       operator.multicursorIndex = i;
       this.vimState.recordedState.transformer.cursorIndex = i;
@@ -1113,7 +1126,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       resultingCursors.push(result ?? cursor);
     }
 
-    this.vimState.cursors = resultingCursors;
+    this.vimState.cursors.set(resultingCursors);
 
     // Operators that change text usually place the cursors with their transformations
     if (this.vimState.recordedState.transformer.transformations.length > 0) {
@@ -1189,7 +1202,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     for (const action of recordedMacro.actionsRun) {
       const originalLocation = Jump.fromStateNow(this.vimState);
 
-      this.vimState.cursorsInitialState = this.vimState.cursors;
+      this.vimState.cursorsInitialState = this.vimState.cursors.snapshot();
 
       recordedState.actionsRun.push(action);
 
@@ -1213,7 +1226,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     }
 
     this.vimState.dotCommandStatus = DotCommandStatus.Finished;
-    this.vimState.cursorsInitialState = this.vimState.cursors;
+    this.vimState.cursorsInitialState = this.vimState.cursors.snapshot();
   }
 
   private updateSearchHighlights(showHighlights: boolean) {
@@ -1417,7 +1430,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
 
       let cursorToTrack: Cursor;
       if (isLastCursorTracked) {
-        cursorToTrack = this.vimState.cursors.at(-1)!;
+        cursorToTrack = this.vimState.cursors.all.at(-1)!;
       } else {
         cursorToTrack = this.vimState.cursor;
       }

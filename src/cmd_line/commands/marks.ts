@@ -3,7 +3,6 @@ import { QuickPickItem, window } from 'vscode';
 // eslint-disable-next-line id-denylist
 import { Parser, alt, noneOf, optWhitespace, regexp, seq, string, whitespace } from 'parsimmon';
 import { Position } from 'vscode';
-import { Cursor } from '../../common/motion/cursor';
 import { VimError } from '../../error';
 import { IMark, isGlobalMark } from '../../history/historyTracker';
 import { VimState } from '../../state/vimState';
@@ -56,7 +55,7 @@ export class MarksCommand extends ExCommand {
         canPickMany: false,
       });
       if (item) {
-        vimState.cursors = [Cursor.atPosition(item.mark.position)];
+        vimState.cursors.collapseTo(item.mark.position);
       }
     } else {
       void window.showInformationMessage('No marks set');

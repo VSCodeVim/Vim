@@ -825,7 +825,7 @@ export class HistoryTracker {
       return Cursor.atPosition(earlierOf(c.start, c.stop));
     });
     if (newCursors) {
-      this.vimState.cursors = newCursors;
+      this.vimState.cursors.set(newCursors);
     }
   }
 
@@ -858,7 +858,7 @@ export class HistoryTracker {
       return Cursor.atPosition(earlierOf(c.start, c.stop));
     });
     if (newCursors) {
-      this.vimState.cursors = newCursors;
+      this.vimState.cursors.set(newCursors);
     }
   }
 
@@ -950,7 +950,7 @@ export class HistoryTracker {
      * the cursor position is based on the start of the last change that is undone.
      */
     if (lastChange) {
-      this.vimState.cursors = [Cursor.atPosition(lastChange.start)];
+      this.vimState.cursors.collapseTo(lastChange.start);
     }
   }
 

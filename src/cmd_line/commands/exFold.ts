@@ -1,7 +1,6 @@
 import { all, optWhitespace, Parser } from 'parsimmon';
 import * as vscode from 'vscode';
 import { FoldingRange } from 'vscode';
-import { Cursor } from '../../common/motion/cursor';
 import { VimError } from '../../error';
 import { Mode } from '../../mode/mode';
 import { VimState } from '../../state/vimState';
@@ -49,7 +48,7 @@ export class ExFoldCommand extends ExCommand {
     vimState.editor.selection = new vscode.Selection(start, end);
     await vscode.commands.executeCommand(this.commandName);
     vimState.lastVisualSelection = previousSelections;
-    vimState.cursors = [Cursor.atPosition(start)];
+    vimState.cursors.collapseTo(start);
     await vimState.setCurrentMode(Mode.Normal);
     return Promise.resolve();
   }
@@ -231,7 +230,7 @@ abstract class AbstractExFolddCommand extends ExCommand {
         await this.executeInnerWithRange(vimState, command, seg.start, seg.end);
       }
     }
-    vimState.cursors = [Cursor.atPosition(vimState.editor.selection.active)];
+    vimState.cursors.collapseTo(vimState.editor.selection.active);
     return Promise.resolve();
   }
 
@@ -297,7 +296,7 @@ abstract class AbstractExFolddCommand extends ExCommand {
     if (segStart !== undefined) {
       await this.executeInnerWithRange(vimState, command, segStart, outerEnd);
     }
-    vimState.cursors = [Cursor.atPosition(vimState.editor.selection.active)];
+    vimState.cursors.collapseTo(vimState.editor.selection.active);
     return Promise.resolve();
   }
 }

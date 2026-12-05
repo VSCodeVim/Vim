@@ -101,11 +101,9 @@ class RemoveFold extends BaseCommand {
     const position = vimState.cursor.stop;
     await vscode.commands.executeCommand(this.commandName);
 
-    vimState.cursors = [
-      Cursor.atPosition(
-        vimState.currentMode === Mode.Visual ? vimState.editor.selection.start : position,
-      ),
-    ];
+    vimState.cursors.collapseTo(
+      vimState.currentMode === Mode.Visual ? vimState.editor.selection.start : position,
+    );
     await vimState.setCurrentMode(Mode.Normal); // Vim behavior
   }
 }

@@ -445,7 +445,7 @@ async function assertDocState(
     const { document } = vimState;
     const lines = DocState.render(
       Array.from({ length: document.lineCount }, (_, i) => document.lineAt(i).text),
-      vimState.cursors,
+      vimState.cursors.all,
       actualMode,
     );
     const inMode = actualMode === mode ? '' : ` (in ${Mode[actualMode]} mode)`;
@@ -461,13 +461,13 @@ async function assertDocState(
   assertDocText(end.lines, label, actual);
   const showStops = (cursors: readonly Cursor[]) => cursors.map((c) => c.stop.toString()).sort();
   assertEqual(
-    showStops(vimState.cursors),
+    showStops(vimState.cursors.all),
     showStops(end.cursors),
     `${label}Cursors are wrong.`,
     actual,
   );
   assertEqual(
-    showCursors(vimState.cursors),
+    showCursors(vimState.cursors.all),
     showCursors(end.cursors),
     isVisualMode(mode)
       ? `${label}vimState.cursors ([start | stop]) are wrong.`

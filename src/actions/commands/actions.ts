@@ -142,7 +142,7 @@ class CommandEsc extends BaseCommand {
       vimState.surround = undefined;
 
       if (vimState.isMultiCursor) {
-        vimState.cursors = [vimState.cursor];
+        vimState.cursors.collapseTo(vimState.cursor);
       } else {
         // If there's nothing to do on the vim side, we might as well call some
         // of vscode's default "close notification" actions. I think we should
@@ -189,14 +189,14 @@ class CommandOverrideCopy extends BaseCommand {
     let text = '';
 
     if (vimState.currentMode === Mode.Visual) {
-      text = vimState.cursors
+      text = vimState.cursors.all
         .map((range) => {
           const [start, stop] = sorted(range.start, range.stop);
           return vimState.document.getText(new vscode.Range(start, stop.getRight()));
         })
         .join('\n');
     } else if (vimState.currentMode === Mode.VisualLine) {
-      text = vimState.cursors
+      text = vimState.cursors.all
         .map((range) => {
           return vimState.document.getText(
             new vscode.Range(
@@ -608,7 +608,7 @@ class VisualBlockDelete extends BaseCommand {
     vimState.currentRegisterMode = RegisterMode.BlockWise;
     Register.put(vimState, text, this.multicursorIndex, true);
 
-    vimState.cursors = [Cursor.atPosition(visualBlockBounds(vimState.cursor).topLeft)];
+    vimState.cursors.collapseTo(visualBlockBounds(vimState.cursor).topLeft);
     await vimState.setCurrentMode(Mode.Normal);
   }
 }
@@ -636,7 +636,7 @@ class VisualBlockDeleteToLineEnd extends BaseCommand {
     const text = lines.length === 1 ? lines[0] : lines.join('\n');
     Register.put(vimState, text, this.multicursorIndex, true);
 
-    vimState.cursors = [Cursor.atPosition(topLeft)];
+    vimState.cursors.collapseTo(topLeft);
     await vimState.setCurrentMode(Mode.Normal);
   }
 }
@@ -659,7 +659,7 @@ class VisualBlockInsert extends BaseCommand {
         cursors.push(Cursor.atPosition(start));
       }
     }
-    vimState.cursors = cursors;
+    vimState.cursors.set(cursors);
 
     await vimState.setCurrentMode(Mode.Insert);
     vimState.isFakeMultiCursor = true;
@@ -693,7 +693,7 @@ class VisualBlockChange extends BaseCommand {
         }
       }
     }
-    vimState.cursors = cursors;
+    vimState.cursors.set(cursors);
 
     const text = lines.length === 1 ? lines[0] : lines.join('\n');
     Register.put(vimState, text, this.multicursorIndex, true);
@@ -719,7 +719,7 @@ class ActionChangeToEOLInVisualBlockMode extends BaseCommand {
         cursors.push(Cursor.atPosition(end));
       }
     }
-    vimState.cursors = cursors;
+    vimState.cursors.set(cursors);
 
     await vimState.setCurrentMode(Mode.Insert);
     vimState.isFakeMultiCursor = true;
@@ -759,9 +759,9 @@ abstract class ActionGoToInsertVisualLineModeCommand extends BaseCommand {
     }
 
     if (resultingCursors.length > 0) {
-      vimState.cursors = resultingCursors;
+      vimState.cursors.set(resultingCursors);
     } else {
-      vimState.cursors = cursorsOnBlankLines;
+      vimState.cursors.set(cursorsOnBlankLines);
     }
   }
 }
@@ -852,7 +852,7 @@ class VisualBlockAppend extends BaseCommand {
       }
     }
 
-    vimState.cursors = newCursors;
+    vimState.cursors.set(newCursors);
     await vimState.setCurrentMode(Mode.Insert);
     vimState.isFakeMultiCursor = true;
   }
@@ -1052,11 +1052,11 @@ export class ActionOverrideCmdD extends BaseCommand {
 
   public override async exec(vimState: VimState): Promise<void> {
     await vscode.commands.executeCommand('editor.action.addSelectionToNextFindMatch');
-    vimState.cursors = getCursorsAfterSync(vimState.editor);
+    vimState.cursors.set(getCursorsAfterSync(vimState.editor));
 
     // If this is the first cursor, select 1 character less
     // so that only the word is selected, no extra character
-    vimState.cursors = vimState.cursors.map((x) => x.withNewStop(x.stop.getLeft()));
+    vimState.cursors.set(vimState.cursors.all.map((x) => x.withNewStop(x.stop.getLeft())));
 
     await vimState.setCurrentMode(Mode.Visual);
   }

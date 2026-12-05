@@ -227,7 +227,7 @@ export abstract class BaseCommand extends BaseAction {
       resultingCursors.push(new Cursor(vimState.cursorStartPosition, vimState.cursorStopPosition));
     }
 
-    vimState.cursors = resultingCursors;
+    vimState.cursors.set(resultingCursors);
   }
 }
 

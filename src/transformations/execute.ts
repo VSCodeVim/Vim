@@ -141,7 +141,7 @@ export async function executeTransformations(
             }
           });
         }
-        vimState.cursors = editor.selections.map((sel) => Cursor.fromSelection(sel));
+        vimState.cursors.set(editor.selections.map((sel) => Cursor.fromSelection(sel)));
         break;
       }
 
@@ -261,21 +261,23 @@ export async function executeTransformations(
   // We handle multiple cursors in a different way in visual block mode, unfortunately.
   // TODO - refactor that out!
   if (vimState.currentMode !== Mode.VisualBlock && !manuallySetCursorPositions) {
-    vimState.cursors = selections.map((sel, idx) => {
-      const diffs = accumulatedPositionDifferences[idx] ?? [];
-      if (vimState.recordedState.operatorPositionDiff) {
-        diffs.push(vimState.recordedState.operatorPositionDiff);
-      }
+    vimState.cursors.set(
+      selections.map((sel, idx) => {
+        const diffs = accumulatedPositionDifferences[idx] ?? [];
+        if (vimState.recordedState.operatorPositionDiff) {
+          diffs.push(vimState.recordedState.operatorPositionDiff);
+        }
 
-      return diffs.reduce(
-        (cursor, diff) =>
-          new Cursor(
-            cursor.start.add(vimState.document, diff),
-            cursor.stop.add(vimState.document, diff),
-          ),
-        Cursor.fromSelection(sel),
-      );
-    });
+        return diffs.reduce(
+          (cursor, diff) =>
+            new Cursor(
+              cursor.start.add(vimState.document, diff),
+              cursor.stop.add(vimState.document, diff),
+            ),
+          Cursor.fromSelection(sel),
+        );
+      }),
+    );
 
     vimState.recordedState.operatorPositionDiff = undefined;
   } else if (accumulatedPositionDifferences[0]?.length > 0) {

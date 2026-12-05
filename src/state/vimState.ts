@@ -7,6 +7,7 @@ import { IEasyMotion } from '../actions/plugins/easymotion/types';
 import { SurroundState } from '../actions/plugins/surround';
 import { ExCommandLine, SearchCommandLine } from '../cmd_line/commandLine';
 import { Cursor, ReadonlyCursor } from '../common/motion/cursor';
+import { Cursors } from '../common/motion/cursors';
 import { configuration } from '../configuration/configuration';
 import { DotCommandStatus, Mode, NormalCommandState } from '../mode/mode';
 import { ModeData } from '../mode/modeData';
@@ -71,7 +72,7 @@ export class VimState implements vscode.Disposable {
    * Are multiple cursors currently present?
    */
   public get isMultiCursor(): boolean {
-    return this._cursors.length > 1;
+    return this.cursors.length > 1;
   }
 
   /**
@@ -149,58 +150,25 @@ export class VimState implements vscode.Disposable {
   }
 
   /**
-   * The position of every cursor. Will never be empty.
-   *
-   * These cursors belong to VimState: the setters store copies, so a cursor passed in can't move
-   * one of these by being changed later, and vice versa.
+   * Every cursor. Will never be empty.
    */
-  private _cursors: Cursor[] = [Cursor.atPosition(new Position(0, 0))];
+  public readonly cursors = new Cursors(() => this.document);
 
   /**
-   * The 'primary' or 'active' cursor.
-   * What this means is somewhat context dependent, but generally it's safe to
-   * use this when you only care about a single cursor.
+   * The primary cursor; see `Cursors.primary`.
    */
   public get cursor(): Cursor {
-    return this._cursors[0];
+    return this.cursors.primary;
   }
   public set cursor(value: ReadonlyCursor) {
-    this._cursors[0] = value.clone();
-  }
-
-  public get cursors(): Cursor[] {
-    return this._cursors;
-  }
-  public set cursors(value: readonly ReadonlyCursor[]) {
-    if (value.length === 0) {
-      Logger.warn('Tried to set VimState.cursors to an empty array');
-      return;
-    }
-
-    const map = new Map<string, Cursor>();
-    for (const cursor of value) {
-      if (!cursor.isValid(this.document)) {
-        Logger.warn(`Invalid cursor position: ${cursor.toString()}`);
-      }
-
-      // use a map to ensure no two cursors are at the same location.
-      map.set(cursor.toString(), cursor.clone());
-    }
-
-    this._cursors = [...map.values()];
+    this.cursors.primary = value;
   }
 
   /**
    * Initial state of cursors prior to any action being performed. A snapshot: it doesn't follow the
    * cursors as they move.
    */
-  private _cursorsInitialState!: readonly ReadonlyCursor[];
-  public get cursorsInitialState(): readonly ReadonlyCursor[] {
-    return this._cursorsInitialState;
-  }
-  public set cursorsInitialState(cursors: readonly ReadonlyCursor[]) {
-    this._cursorsInitialState = cursors.map((cursor) => cursor.clone());
-  }
+  public cursorsInitialState: readonly ReadonlyCursor[] = [];
 
   /**
    * Stores last visual mode as well as what was selected for `gv`
@@ -263,7 +231,7 @@ export class VimState implements vscode.Disposable {
         ? {
             mode,
             replaceState: new ReplaceState(
-              this.cursors.map((cursor) => cursor.stop),
+              this.cursors.all.map((cursor) => cursor.stop),
               this.recordedState.count,
             ),
           }
