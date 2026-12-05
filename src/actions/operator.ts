@@ -218,6 +218,10 @@ export class YankOperator extends BaseOperator {
     cursor: Cursor,
   ): Promise<Cursor> {
     [start, end] = sorted(start, end);
+    // Like Vim, a linewise yank in Normal mode puts the cursor where the motion's range started
+    // (clamped to the line), so save that before the range is widened to whole lines below.
+    // E.g. `yk` keeps the column, and `yip` goes to the start of the paragraph.
+    const linewiseCursor = vimState.document.validatePosition(start).getLeftIfEOL();
     let extendedEnd = new Position(end.line, end.character + 1);
 
     if (vimState.currentRegisterMode === RegisterMode.LineWise) {
@@ -258,7 +262,7 @@ export class YankOperator extends BaseOperator {
 
     const stop =
       vimState.currentMode === Mode.Normal && vimState.currentRegisterMode === RegisterMode.LineWise
-        ? start.with({ character: cursor.stop.character })
+        ? linewiseCursor
         : start;
 
     await vimState.setCurrentMode(Mode.Normal);
@@ -267,6 +271,17 @@ export class YankOperator extends BaseOperator {
     reportLinesYanked(numLinesYanked, vimState);
 
     return Cursor.atPosition(stop);
+  }
+
+  public override async runRepeat(
+    vimState: VimState,
+    position: Position,
+    count: number,
+    cursor: Cursor,
+  ): Promise<Cursor> {
+    await super.runRepeat(vimState, position, count, cursor);
+    // `yy` doesn't move the cursor
+    return Cursor.atPosition(cursor.stop);
   }
 }
 

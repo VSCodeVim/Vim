@@ -463,7 +463,8 @@ class YankLine extends BaseCommand {
 
     vimState.currentRegisterMode = RegisterMode.LineWise;
 
-    vimState.cursor = await new operator.YankOperator(this.multicursorIndex).run(
+    // Ignore where YankOperator would put the cursor: like `yy`, `Y` doesn't move it
+    await new operator.YankOperator(this.multicursorIndex).run(
       vimState,
       start,
       end,
