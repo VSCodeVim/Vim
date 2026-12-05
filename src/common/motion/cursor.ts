@@ -11,10 +11,20 @@ export class Cursor {
   public start: Position;
   /** The active end: where the cursor is drawn. */
   public stop: Position;
+  /**
+   * The column that vertical motions like `j` and `k` try to keep. It differs from
+   * `stop.character` after moving through a shorter line, and is `Number.POSITIVE_INFINITY` after
+   * `$`. The mode handler updates it after each action that doesn't preserve it.
+   */
+  public desiredColumn: number;
 
-  constructor(start: Position, stop: Position) {
+  /**
+   * @param desiredColumn defaults to `stop`'s column
+   */
+  constructor(start: Position, stop: Position, desiredColumn = stop.character) {
     this.start = start;
     this.stop = stop;
+    this.desiredColumn = desiredColumn;
   }
 
   public static atPosition(position: Position): Cursor {
@@ -37,13 +47,16 @@ export class Cursor {
   }
 
   public clone(): Cursor {
-    return new Cursor(this.start, this.stop);
+    return new Cursor(this.start, this.stop, this.desiredColumn);
   }
 
   public isValid(document: TextDocument) {
     return this.start.isValid(document) && this.stop.isValid(document);
   }
 
+  /**
+   * Whether the two cursors are at the same place. Ignores `desiredColumn`.
+   */
   public equals(other: ReadonlyCursor): boolean {
     return this.start.isEqual(other.start) && this.stop.isEqual(other.stop);
   }
@@ -52,14 +65,14 @@ export class Cursor {
    * Returns a new Cursor which is the same as this Cursor, but with the provided stop value.
    */
   public withNewStop(stop: Position): Cursor {
-    return new Cursor(this.start, stop);
+    return new Cursor(this.start, stop, this.desiredColumn);
   }
 
   /**
    * Returns a new Cursor which is the same as this Cursor, but with the provided start value.
    */
   public withNewStart(start: Position): Cursor {
-    return new Cursor(start, this.stop);
+    return new Cursor(start, this.stop, this.desiredColumn);
   }
 
   public toString(): string {
@@ -67,6 +80,10 @@ export class Cursor {
   }
 
   public validate(document: TextDocument): Cursor {
-    return new Cursor(document.validatePosition(this.start), document.validatePosition(this.stop));
+    return new Cursor(
+      document.validatePosition(this.start),
+      document.validatePosition(this.stop),
+      this.desiredColumn,
+    );
   }
 }

@@ -30,19 +30,6 @@ import { SmartQuoteMatcher, WhichQuotes } from './plugins/targets/smartQuotesMat
 import { useSmartQuotes } from './plugins/targets/targetsConfig';
 import { shouldWrapKey } from './wrapping';
 
-function adjustForDesiredColumn(args: {
-  position: Position;
-  desiredColumn: number;
-  multicursorIndex: number | undefined;
-}): Position {
-  const { position, desiredColumn, multicursorIndex } = args;
-  // HACK: until we put `desiredColumn` on `Cursor`, only the first cursor will respect it (except after `$`)
-  if (multicursorIndex && multicursorIndex > 0 && desiredColumn !== Number.POSITIVE_INFINITY) {
-    return position;
-  }
-  return position.with({ character: desiredColumn });
-}
-
 /**
  * A movement is something like 'h', 'k', 'w', 'b', 'gg', etc.
  */
@@ -207,10 +194,9 @@ abstract class MoveByScreenLineMaintainDesiredColumn extends MoveByScreenLine {
   override preservesDesiredColumn = true;
 
   public override async execAction(
-    { stop: position }: ReadonlyCursor,
+    { stop: position, desiredColumn: prevDesiredColumn }: ReadonlyCursor,
     vimState: VimState,
   ): Promise<Position | IMovement> {
-    const prevDesiredColumn = vimState.desiredColumn;
     const prevLine = vimState.editor.selection.active.line;
 
     if (vimState.currentMode !== Mode.Normal) {
@@ -298,11 +284,7 @@ class MoveDownFoldFix extends MoveByScreenLineMaintainDesiredColumn {
       }
       prev = t;
     }
-    return adjustForDesiredColumn({
-      position: t,
-      desiredColumn: vimState.desiredColumn,
-      multicursorIndex: this.multicursorIndex,
-    });
+    return t.with({ character: cursor.desiredColumn });
   }
 }
 
@@ -332,11 +314,7 @@ export class MoveDown extends BaseMovement {
     }
 
     if (position.line < vimState.document.lineCount - 1) {
-      return adjustForDesiredColumn({
-        position,
-        desiredColumn: vimState.desiredColumn,
-        multicursorIndex: this.multicursorIndex,
-      }).getDown();
+      return position.with({ character: cursor.desiredColumn }).getDown();
     }
     return position;
   }
@@ -376,11 +354,7 @@ export class MoveUp extends BaseMovement {
     }
 
     if (position.line > 0) {
-      return adjustForDesiredColumn({
-        position,
-        desiredColumn: vimState.desiredColumn,
-        multicursorIndex: this.multicursorIndex,
-      }).getUp();
+      return position.with({ character: cursor.desiredColumn }).getUp();
     }
     return position;
   }
@@ -419,11 +393,7 @@ class MoveUpFoldFix extends MoveByScreenLineMaintainDesiredColumn {
       }
       prev = t;
     }
-    return adjustForDesiredColumn({
-      position: t,
-      desiredColumn: vimState.desiredColumn,
-      multicursorIndex: this.multicursorIndex,
-    });
+    return t.with({ character: cursor.desiredColumn });
   }
 }
 
@@ -1178,15 +1148,11 @@ class MoveUpByScreenLineVisualBlock extends BaseMovement {
   override preservesDesiredColumn = true;
 
   public override async execAction(
-    { stop: position }: ReadonlyCursor,
+    { stop: position, desiredColumn }: ReadonlyCursor,
     vimState: VimState,
   ): Promise<Position | IMovement> {
     if (position.line > 0) {
-      return adjustForDesiredColumn({
-        position,
-        desiredColumn: vimState.desiredColumn,
-        multicursorIndex: this.multicursorIndex,
-      }).getUp();
+      return position.with({ character: desiredColumn }).getUp();
     }
     return position;
   }
@@ -1210,15 +1176,11 @@ class MoveDownByScreenLineVisualBlock extends BaseMovement {
   override preservesDesiredColumn = true;
 
   public override async execAction(
-    { stop: position }: ReadonlyCursor,
+    { stop: position, desiredColumn }: ReadonlyCursor,
     vimState: VimState,
   ): Promise<Position | IMovement> {
     if (position.line < vimState.document.lineCount - 1) {
-      return adjustForDesiredColumn({
-        position,
-        desiredColumn: vimState.desiredColumn,
-        multicursorIndex: this.multicursorIndex,
-      }).getDown();
+      return position.with({ character: desiredColumn }).getDown();
     }
     return position;
   }

@@ -1184,7 +1184,7 @@ export class EvaluationContext {
       }
       case 'getcurpos': {
         const { bufnum, lnum, col, off } = getpos('.');
-        const curswant = this.vimState!.desiredColumn + 1;
+        const curswant = this.vimState!.cursor.desiredColumn + 1;
         return list([int(bufnum), int(lnum), int(col), int(off), int(curswant)]);
       }
       case 'getline': {
