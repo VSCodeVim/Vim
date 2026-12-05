@@ -63,6 +63,20 @@ export class RecordedState {
   }
 
   /**
+   * String representation of keys entered after entering Visual mode.
+   */
+  public get visualCommandString(): string {
+    const result =
+      this.actionsRunPressedKeys.slice(this.visualCommandStartIndex ?? 0).join('') +
+      this.actionKeys.join('') +
+      this.bufferedKeys.join('');
+
+    return result
+      .replace(new RegExp(configuration.leader.replace(ESCAPE_REGEX, '\\$&'), 'g'), '<leader>')
+      .replace(BUFFERED_KEYS_REGEX, '');
+  }
+
+  /**
    * Reset the command list.
    */
   public resetCommandList() {
@@ -110,6 +124,8 @@ export class RecordedState {
    * key after a number key.
    */
   public actionsRunPressedKeys: string[] = [];
+
+  public visualCommandStartIndex: number | undefined;
 
   /**
    * Every key that was buffered to wait for a new key or the timeout to finish
