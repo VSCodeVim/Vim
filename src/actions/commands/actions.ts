@@ -236,11 +236,9 @@ class CommandCmdA extends BaseCommand {
   keys = ['<D-a>'];
 
   public override async exec(vimState: VimState): Promise<void> {
-    vimState.cursorStartPosition = new Position(0, vimState.desiredColumn);
-    vimState.cursorStopPosition = new Position(
-      vimState.document.lineCount - 1,
-      vimState.desiredColumn,
-    );
+    const { desiredColumn } = vimState.cursor;
+    vimState.cursorStartPosition = new Position(0, desiredColumn);
+    vimState.cursorStopPosition = new Position(vimState.document.lineCount - 1, desiredColumn);
     await vimState.setCurrentMode(Mode.VisualLine);
   }
 }
@@ -837,7 +835,7 @@ class VisualBlockAppend extends BaseCommand {
       for (let lineNum = start.line; lineNum <= end.line; lineNum++) {
         const line = vimState.document.lineAt(lineNum);
         const insertionColumn =
-          vimState.desiredColumn === Number.POSITIVE_INFINITY
+          cursor.desiredColumn === Number.POSITIVE_INFINITY
             ? line.text.length
             : Math.max(cursor.start.character, cursor.stop.character) + 1;
         if (line.text.length < insertionColumn) {
