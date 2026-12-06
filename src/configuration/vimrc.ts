@@ -233,7 +233,10 @@ export class VimrcImpl {
 
     mappings?.forEach((remaps) => {
       // Don't override a mapping present in settings.json; those are more specific to VSCodeVim.
-      if (!remaps.some((r) => _.isEqual(r.before, remap.keyRemapping.before))) {
+      // Later mappings in .vimrc should override earlier ones, as in Vim.
+      if (
+        !remaps.some((r) => r.source !== 'vimrc' && _.isEqual(r.before, remap.keyRemapping.before))
+      ) {
         remaps.push(remap.keyRemapping);
       }
     });
