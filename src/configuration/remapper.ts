@@ -93,6 +93,13 @@ export class Remapper implements IRemapper {
     this.remappedModes = remappedModes;
   }
 
+  /**
+   * How long to wait, in milliseconds, for the next key of a potential remap
+   */
+  protected get timeout(): number {
+    return configuration.timeout;
+  }
+
   public async sendKey(keys: string[], modeHandler: ModeHandler): Promise<boolean> {
     const { vimState, remapState } = modeHandler;
 
@@ -282,7 +289,7 @@ export class Remapper implements IRemapper {
       // Create Timeout
       vimState.recordedState.bufferedKeysTimeoutObj = timers.setTimeout(() => {
         void modeHandler.handleKeyEvent(SpecialKeys.TimeoutFinished);
-      }, configuration.timeout);
+      }, this.timeout);
       return true;
     }
 
@@ -609,6 +616,10 @@ function keyBindingsConfigKey(mode: RemapMode): KeyBindingsMapConfigKey {
 class InsertModeRemapper extends Remapper {
   constructor() {
     super(keyBindingsConfigKey('insert'), [Mode.Insert, Mode.Replace]);
+  }
+
+  protected override get timeout(): number {
+    return configuration.insertModeTimeout ?? configuration.timeout;
   }
 }
 
