@@ -139,6 +139,8 @@ class Configuration implements IConfiguration {
 
   private async loadNow(): Promise<ValidatorResults> {
     this._textwidth = undefined;
+    // Unlike other settings, this one has no default value, so clear it in case it was unset
+    this.insertModeTimeout = undefined;
 
     const vimConfigs: { [key: string]: any } = Globals.isTesting
       ? Globals.mockConfiguration
@@ -325,6 +327,8 @@ class Configuration implements IConfiguration {
   };
 
   timeout = 1000;
+
+  insertModeTimeout: number | undefined = undefined;
 
   maxmapdepth = 1000;
 
