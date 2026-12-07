@@ -35,6 +35,23 @@ suite('Mode Visual Line', () => {
     ],
   });
 
+  newTest({
+    title: 'k moves up from the cursor when the cursor is above the anchor (#10008)',
+    start: ['Line 1', 'Line 2', 'Line 3', 'L|ine 4', 'Line 5'],
+    steps: [
+      {
+        keysPressed: 'Vkk',
+        end: ['Line 1', 'L[|ine 2', 'Line 3', 'Li]ne 4', 'Line 5'],
+        endMode: Mode.VisualLine,
+      },
+      {
+        keysPressed: 'k',
+        end: ['L[|ine 1', 'Line 2', 'Line 3', 'Li]ne 4', 'Line 5'],
+        endMode: Mode.VisualLine,
+      },
+    ],
+  });
+
   suite('Arrow keys work perfectly in Visual Line Mode', () => {
     newTest({
       title: 'Can handle <up> key',
