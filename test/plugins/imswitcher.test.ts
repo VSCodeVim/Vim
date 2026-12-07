@@ -66,4 +66,12 @@ suite('Input method plugin', () => {
     await inputMethodSwitcher.switchInputMethod(Mode.Insert, Mode.Normal);
     assert.strictEqual('im-select default', savedCmd);
   });
+
+  test('resume in another editor the im saved in one', async () => {
+    savedCmd = '';
+    await new InputMethodSwitcher(fakeExecuteChinese).switchInputMethod(Mode.Insert, Mode.Normal);
+    assert.strictEqual('im-select default', savedCmd);
+    await new InputMethodSwitcher(fakeExecuteChinese).switchInputMethod(Mode.Normal, Mode.Insert);
+    assert.strictEqual('im-select chinese', savedCmd);
+  });
 });
