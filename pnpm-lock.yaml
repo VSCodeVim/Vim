@@ -278,7 +278,7 @@ importers:
         version: 12.0.3
       ovsx:
         specifier: ^1.4.0
-        version: 1.4.0(@types/node@22.20.5)(supports-color@8.1.1)
+        version: 1.5.0(@types/node@22.20.5)(supports-color@8.1.1)
       prettier:
         specifier: 3.10.1
         version: 3.10.1
@@ -2237,8 +2237,8 @@ packages:
   os-browserify@0.3.0:
     resolution: {integrity: sha512-gjcpUc3clBf9+210TRaDWbf+rZZZEshZ+DlXMRCeAjp0xhTrnQsKHypIy1J3d5hKdUzj69t708EHtU8P6bUn0A==}
 
-  ovsx@1.4.0:
-    resolution: {integrity: sha512-QrbKEXh9EEaDfZ8kojxtsRkJTXXdhX4zH3gweANSbonDlMF69vDjLm0cYQFQOExlVAQ+0A0F5CATawTG/iN4iw==}
+  ovsx@1.5.0:
+    resolution: {integrity: sha512-ohEnUIrsZEGpbGs3yCIKo8ltMDOLZNy+P8SOV+g4IZzpBFojm1xA3X/TMnNb/sYULOLXFraYSTY2nflat0fgmQ==}
     engines: {node: '>=22.0.0'}
     hasBin: true
 
@@ -4781,7 +4781,7 @@ snapshots:
 
   os-browserify@0.3.0: {}
 
-  ovsx@1.4.0(@types/node@22.20.5)(supports-color@8.1.1):
+  ovsx@1.5.0(@types/node@22.20.5)(supports-color@8.1.1):
     dependencies:
       '@inquirer/prompts': 7.10.1(@types/node@22.20.5)
       '@vscode/vsce': 4.1.1(supports-color@8.1.1)
