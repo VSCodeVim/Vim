@@ -1,4 +1,3 @@
-import { Position } from 'vscode';
 import { OnlyCommand } from '../../cmd_line/commands/only';
 import { QuitCommand } from '../../cmd_line/commands/quit';
 import { TabCommand, TabCommandType } from '../../cmd_line/commands/tab';
@@ -20,7 +19,7 @@ class Quit extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     void new QuitCommand({}).execute(vimState);
   }
 }
@@ -33,7 +32,7 @@ class WriteQuit extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await new WriteQuitCommand({ bang: false, opt: [] }).execute(vimState);
   }
 }
@@ -46,7 +45,7 @@ class ForceQuit extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await new QuitCommand({ bang: true }).execute(vimState);
   }
 }
@@ -62,7 +61,7 @@ class Only extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     void new OnlyCommand().execute(vimState);
   }
 }
@@ -80,7 +79,7 @@ class MoveToLeftPane extends BaseCommand {
   }
   override isJump = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'workbench.action.navigateLeft',
       args: {},
@@ -101,7 +100,7 @@ class MoveToRightPane extends BaseCommand {
   }
   override isJump = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'workbench.action.navigateRight',
       args: {},
@@ -122,7 +121,7 @@ class MoveToLowerPane extends BaseCommand {
   }
   override isJump = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'workbench.action.navigateDown',
       args: {},
@@ -143,7 +142,7 @@ class MoveToUpperPane extends BaseCommand {
   }
   override isJump = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'workbench.action.navigateUp',
       args: {},
@@ -163,7 +162,7 @@ class CycleThroughPanes extends BaseCommand {
   }
   override isJump = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'workbench.action.navigateEditorGroups',
       args: {},
@@ -182,7 +181,7 @@ class VerticalSplit extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'workbench.action.splitEditor',
       args: undefined,
@@ -201,7 +200,7 @@ class OrthogonalSplit extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'workbench.action.splitEditorOrthogonal',
       args: undefined,
@@ -217,7 +216,7 @@ class EvenPaneWidths extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'workbench.action.evenEditorWidths',
       args: {},
@@ -233,7 +232,7 @@ class IncreasePaneWidth extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'workbench.action.increaseViewWidth',
       args: {},
@@ -249,7 +248,7 @@ class DecreasePaneWidth extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'workbench.action.decreaseViewWidth',
       args: {},
@@ -265,7 +264,7 @@ class IncreasePaneHeight extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'workbench.action.increaseViewHeight',
       args: {},
@@ -281,7 +280,7 @@ class DecreasePaneHeight extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'workbench.action.decreaseViewHeight',
       args: {},
@@ -298,7 +297,7 @@ class NextTab extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     // gt behaves differently than gT and goes to an absolute index tab
     // (1-based), it does NOT iterate over next tabs
     if (vimState.recordedState.count > 0) {
@@ -324,7 +323,7 @@ class PreviousTab extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     void new TabCommand({
       type: TabCommandType.Previous,
       bang: false,

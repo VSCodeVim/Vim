@@ -584,6 +584,15 @@ suite('put operator', () => {
         end: ['one', '  two', '  |abc', '  abc', 'three'],
       });
 
+      newTest({
+        title: "Yank line-wise, ]p uses the editor's tab settings",
+        config: { tabstop: 2, expandtab: true },
+        editorOptions: { insertSpaces: false, tabSize: 4 },
+        start: ['|foo', '  bar', '\tone'],
+        keysPressed: '2dd' + ']p',
+        end: ['\tone', '\t|foo', '\t  bar'],
+      });
+
       // TODO: Yank block-wise, <count>]p
     });
 

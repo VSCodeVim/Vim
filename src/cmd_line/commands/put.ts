@@ -96,7 +96,7 @@ export class PutExCommand extends ExCommand {
 
     const putCmd = this.arguments.bang ? new PutBeforeFromCmdLine() : new PutFromCmdLine();
     putCmd.setInsertionLine(position.line);
-    await putCmd.exec(position, vimState);
+    await putCmd.exec(vimState);
   }
 
   async execute(vimState: VimState): Promise<void> {

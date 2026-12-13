@@ -1,4 +1,4 @@
-import { execFileSync } from 'child_process';
+import { execFile } from 'child_process';
 import { existsSync } from 'fs';
 import * as path from 'path';
 import * as process from 'process';
@@ -7,34 +7,49 @@ import { IConfiguration } from '../iconfiguration';
 import { IConfigurationValidator, ValidatorResults } from '../iconfigurationValidator';
 
 export class NeovimValidator implements IConfigurationValidator {
-  validate(config: IConfiguration): Promise<ValidatorResults> {
+  private static readonly versionCheckTimeoutMs = 10000;
+
+  async validate(config: IConfiguration): Promise<ValidatorResults> {
     const result = new ValidatorResults();
 
     if (config.enableNeovim) {
       let triedToParsePath = false;
+      let timedOut = false;
       try {
         // Try to find nvim in path if it is not defined
         if (config.neovimPath === '') {
-          const pathVar = process.env.PATH;
-          if (pathVar) {
-            pathVar.split(path.delimiter).forEach((element) => {
-              let neovimExecutable = 'nvim';
-              if (process.platform === 'win32') {
-                neovimExecutable += '.exe';
-              }
-              const testPath = path.join(element, neovimExecutable);
-              if (existsSync(testPath)) {
-                config.neovimPath = testPath;
-                triedToParsePath = true;
-                return;
-              }
-            });
+          const neovimExecutable = process.platform === 'win32' ? 'nvim.exe' : 'nvim';
+          for (const dir of process.env.PATH?.split(path.delimiter) ?? []) {
+            const testPath = path.join(dir, neovimExecutable);
+            if (existsSync(testPath)) {
+              config.neovimPath = testPath;
+              triedToParsePath = true;
+              break;
+            }
           }
         }
-        execFileSync(config.neovimPath, ['--version']);
+        // Asynchronous, so the extension host isn't blocked while nvim starts
+        await new Promise<void>((resolve, reject) => {
+          execFile(
+            config.neovimPath,
+            ['--version'],
+            { timeout: NeovimValidator.versionCheckTimeoutMs },
+            (err: (Error & { killed?: boolean }) | null) => {
+              if (err) {
+                // The only thing that kills it is the timeout, which says nothing about the path
+                timedOut = err.killed === true;
+                reject(err);
+              } else {
+                resolve();
+              }
+            },
+          );
+        });
       } catch (e) {
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-        let errorMessage = `Invalid neovimPath. ${e.message}.`;
+        let errorMessage = timedOut
+          ? `Neovim didn't respond to '--version' within ${NeovimValidator.versionCheckTimeoutMs / 1000} seconds. `
+          : // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+            `Invalid neovimPath. ${e.message}.`;
         if (triedToParsePath) {
           errorMessage += `Tried to parse PATH ${config.neovimPath}.`;
         }
@@ -56,7 +71,7 @@ export class NeovimValidator implements IConfigurationValidator {
       }
     }
 
-    return Promise.resolve(result);
+    return result;
   }
 
   disable(config: IConfiguration) {

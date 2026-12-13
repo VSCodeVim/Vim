@@ -123,7 +123,11 @@ export async function activate(context: vscode.ExtensionContext, handleLocal: bo
   registerEventListener(
     context,
     vscode.workspace.onDidChangeConfiguration,
-    async () => {
+    async (event) => {
+      // Settings we mirror from other sections, like `editor.tabSize`, are read when they're used
+      if (!event.affectsConfiguration('vim')) {
+        return;
+      }
       Logger.info('Configuration changed');
       await loadConfiguration();
     },
@@ -156,14 +160,12 @@ export async function activate(context: vscode.ExtensionContext, handleLocal: bo
       }
     }
 
-    const mh = ModeHandlerMap.get(event.document.uri);
-    if (mh) {
-      // Change from VSCode editor should set document.isDirty to true but they initially don't!
-      // There is a timing issue in VSCode codebase between when the isDirty flag is set and
-      // when registered callbacks are fired. https://github.com/Microsoft/vscode/issues/11339
-      if (mh.vimState.currentMode === Mode.Insert) {
-        mh.vimState.historyTracker.currentContentChanges.push(...event.contentChanges);
-      }
+    const modeData = ModeHandlerMap.get(event.document.uri)?.vimState.modeData;
+    // Change from VSCode editor should set document.isDirty to true but they initially don't!
+    // There is a timing issue in VSCode codebase between when the isDirty flag is set and
+    // when registered callbacks are fired. https://github.com/Microsoft/vscode/issues/11339
+    if (modeData?.mode === Mode.Insert) {
+      modeData.contentChanges.push(...event.contentChanges);
     }
   });
 
@@ -488,15 +490,17 @@ export async function activate(context: vscode.ExtensionContext, handleLocal: bo
 
         // Make sure no cursors start on the EOL character (which is invalid in normal mode)
         // This can happen if we quit last session in insert mode at the end of the line
-        vimState.cursors = vimState.cursors.map((cursor) => {
-          const eolColumn = vimState.document.lineAt(cursor.stop).text.length;
-          if (cursor.stop.character >= eolColumn) {
-            const character = Math.max(eolColumn - 1, 0);
-            return cursor.withNewStop(cursor.stop.with({ character }));
-          } else {
-            return cursor;
-          }
-        });
+        vimState.cursors.set(
+          vimState.cursors.all.map((cursor) => {
+            const eolColumn = vimState.document.lineAt(cursor.stop).text.length;
+            if (cursor.stop.character >= eolColumn) {
+              const character = Math.max(eolColumn - 1, 0);
+              return cursor.withNewStop(cursor.stop.with({ character }));
+            } else {
+              return cursor;
+            }
+          }),
+        );
       }
 
       // This is called last because getAndUpdateModeHandler() will change cursor

@@ -1,4 +1,3 @@
-import { Position } from 'vscode';
 import { Mode } from '../../mode/mode';
 import { VimState } from '../../state/vimState';
 import { BaseCommand, RegisterAction } from '../base';
@@ -13,7 +12,7 @@ export class Undo extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vimState.historyTracker.goBackHistoryStep();
   }
 }
@@ -26,7 +25,7 @@ class UndoOnLine extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vimState.historyTracker.goBackHistoryStepsOnLine();
   }
 }
@@ -39,7 +38,7 @@ export class Redo extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vimState.historyTracker.goForwardHistoryStep();
   }
 }

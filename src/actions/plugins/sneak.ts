@@ -1,4 +1,5 @@
 import { Position } from 'vscode';
+import { ReadonlyCursor } from '../../common/motion/cursor';
 import { VimState } from '../../state/vimState';
 import { BaseMovement, IMovement } from '../baseMotion';
 import { configuration } from './../../configuration/configuration';
@@ -12,18 +13,13 @@ export class SneakForward extends BaseMovement {
   ];
   override isJump = true;
 
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
+  protected override isEnabled(vimState: VimState, keysPressed: readonly string[]): boolean {
     const startingLetter = vimState.recordedState.operator === undefined ? 's' : 'z';
-
-    return (
-      configuration.sneak &&
-      super.couldActionApply(vimState, keysPressed) &&
-      keysPressed[0] === startingLetter
-    );
+    return configuration.sneak && keysPressed[0] === startingLetter;
   }
 
   public override async execAction(
-    position: Position,
+    { stop: position }: ReadonlyCursor,
     vimState: VimState,
   ): Promise<Position | IMovement> {
     if (!this.isRepeat) {
@@ -31,12 +27,9 @@ export class SneakForward extends BaseMovement {
       vimState.lastCommaRepeatableMovement = new SneakBackward(this.keysPressed, true);
     }
 
-    if (this.keysPressed[2] === '\n') {
-      // Single key sneak
-      this.keysPressed[2] = '';
-    }
-
-    const searchString = this.keysPressed[1] + this.keysPressed[2];
+    // A second key of '\n' means a single-key sneak
+    const secondKey = this.keysPressed[2] === '\n' ? '' : this.keysPressed[2];
+    const searchString = this.keysPressed[1] + secondKey;
 
     const document = vimState.document;
     const lineCount = document.lineCount;
@@ -79,18 +72,13 @@ export class SneakBackward extends BaseMovement {
   ];
   override isJump = true;
 
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
+  protected override isEnabled(vimState: VimState, keysPressed: readonly string[]): boolean {
     const startingLetter = vimState.recordedState.operator === undefined ? 'S' : 'Z';
-
-    return (
-      configuration.sneak &&
-      super.couldActionApply(vimState, keysPressed) &&
-      keysPressed[0] === startingLetter
-    );
+    return configuration.sneak && keysPressed[0] === startingLetter;
   }
 
   public override async execAction(
-    position: Position,
+    { stop: position }: ReadonlyCursor,
     vimState: VimState,
   ): Promise<Position | IMovement> {
     if (!this.isRepeat) {
@@ -98,12 +86,9 @@ export class SneakBackward extends BaseMovement {
       vimState.lastCommaRepeatableMovement = new SneakForward(this.keysPressed, true);
     }
 
-    if (this.keysPressed[2] === '\n') {
-      // Single key sneak
-      this.keysPressed[2] = '';
-    }
-
-    const searchString = this.keysPressed[1] + this.keysPressed[2];
+    // A second key of '\n' means a single-key sneak
+    const secondKey = this.keysPressed[2] === '\n' ? '' : this.keysPressed[2];
+    const searchString = this.keysPressed[1] + secondKey;
 
     const document = vimState.document;
     for (let i = position.line; i >= 0; --i) {

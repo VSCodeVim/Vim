@@ -13,7 +13,7 @@ import * as DiffMatchPatch from 'diff-match-patch';
 import * as vscode from 'vscode';
 
 import { Position } from 'vscode';
-import { Cursor } from '../common/motion/cursor';
+import { Cursor, ReadonlyCursor } from '../common/motion/cursor';
 import { earlierOf } from '../common/motion/position';
 import { VimError } from '../error';
 import { Jump } from '../jumps/jump';
@@ -97,21 +97,23 @@ class DocumentChange {
   }
 }
 
-interface IMarkBase {
+export interface ILocalMark {
   name: string;
   position: Position;
 }
 
-export interface ILocalMark extends IMarkBase {
-  isUppercaseMark: false;
-}
-
-export interface IGlobalMark extends IMarkBase {
-  isUppercaseMark: true;
+export interface IGlobalMark extends ILocalMark {
   document: vscode.TextDocument;
 }
 
 export type IMark = ILocalMark | IGlobalMark;
+
+/**
+ * @returns true if the mark is a global (file) mark, i.e. one that remembers its document
+ */
+export function isGlobalMark(mark: IMark): mark is IGlobalMark {
+  return 'document' in mark;
+}
 
 /**
  * An undo's worth of changes; generally corresponds to a single action.
@@ -137,7 +139,7 @@ class HistoryStep {
    * The cursor position at the start of this history step.
    * Restored by `u`.
    */
-  public cursorsAtStart: readonly Cursor[] | undefined;
+  public cursorsAtStart: readonly ReadonlyCursor[] | undefined;
 
   /**
    * The position of every mark at the start of this history step.
@@ -384,9 +386,7 @@ class ChangeList {
 }
 
 export class HistoryTracker {
-  public currentContentChanges: vscode.TextDocumentContentChangeEvent[] = [];
-
-  private nextStepCursorsAtStart: readonly Cursor[] | undefined;
+  private nextStepCursorsAtStart: readonly ReadonlyCursor[] | undefined;
 
   private readonly undoStack = new UndoStack();
 
@@ -566,28 +566,19 @@ export class HistoryTracker {
         this.vimState.lastVisualSelection.end = this.vimState.lastVisualSelection.start;
       }
     } else {
-      const isUppercaseMark = markName.toUpperCase() === markName;
-      const newMark: IMark = isUppercaseMark
-        ? {
-            position,
-            name: markName,
-            isUppercaseMark,
-            document,
-          }
-        : {
-            position,
-            name: markName,
-            isUppercaseMark,
-          };
+      const newMark: IMark =
+        markName.toUpperCase() === markName
+          ? { position, name: markName, document }
+          : { position, name: markName };
       this.putMarkInList(newMark);
     }
   }
 
   /**
-   * Puts the mark into either the global or local marks array depending on mark.isUppercaseMark.
+   * Puts the mark into either the global or local marks array depending on whether it is a global mark.
    */
   private putMarkInList(mark: IMark): void {
-    const marks = this.getMarkList(mark.isUppercaseMark);
+    const marks = this.getMarkList(isGlobalMark(mark));
     const previousIndex = marks.findIndex((existingMark) => existingMark.name === mark.name);
     if (previousIndex !== -1) {
       marks[previousIndex] = mark;
@@ -597,7 +588,7 @@ export class HistoryTracker {
   }
 
   /**
-   * Retrieves a mark from either the global or local array depending on mark.isUppercaseMark.
+   * Retrieves a mark from either the global or local array depending on its name.
    */
   public getMark(name: string): IMark | undefined {
     // First, handle "special" marks
@@ -627,7 +618,6 @@ export class HistoryTracker {
       return {
         name,
         position,
-        isUppercaseMark: false,
       };
     }
 
@@ -662,7 +652,7 @@ export class HistoryTracker {
    * editor.
    */
   public getLocalMarks(): readonly ILocalMark[] {
-    return this.undoStack.getCurrentMarkList().filter((mark) => !mark.isUppercaseMark);
+    return this.undoStack.getCurrentMarkList().filter((mark) => !isGlobalMark(mark));
   }
 
   /**
@@ -670,6 +660,13 @@ export class HistoryTracker {
    */
   public getGlobalMarks(): readonly IMark[] {
     return HistoryStep.globalMarks;
+  }
+
+  /**
+   * Removes all global marks. Used to isolate tests from each other.
+   */
+  public static clearGlobalMarks(): void {
+    HistoryStep.globalMarks = [];
   }
 
   public getMarks(): readonly IMark[] {
@@ -748,6 +745,14 @@ export class HistoryTracker {
   }
 
   /**
+   * Sets where undoing the next step puts the cursors, instead of where they were when the command
+   * that makes the step started. Has no effect if the next step's cursors are already set.
+   */
+  public setUndoCursors(cursors: readonly ReadonlyCursor[]): void {
+    this.nextStepCursorsAtStart ??= cursors;
+  }
+
+  /**
    * Tells the HistoryTracker that although the document has changed, we should simply
    * ignore that change. Most often used when the change was itself triggered by
    * the HistoryTracker.
@@ -820,7 +825,7 @@ export class HistoryTracker {
       return Cursor.atPosition(earlierOf(c.start, c.stop));
     });
     if (newCursors) {
-      this.vimState.cursors = newCursors;
+      this.vimState.cursors.set(newCursors);
     }
   }
 
@@ -853,7 +858,7 @@ export class HistoryTracker {
       return Cursor.atPosition(earlierOf(c.start, c.stop));
     });
     if (newCursors) {
-      this.vimState.cursors = newCursors;
+      this.vimState.cursors.set(newCursors);
     }
   }
 
@@ -945,7 +950,7 @@ export class HistoryTracker {
      * the cursor position is based on the start of the last change that is undone.
      */
     if (lastChange) {
-      this.vimState.cursors = [Cursor.atPosition(lastChange.start)];
+      this.vimState.cursors.collapseTo(lastChange.start);
     }
   }
 

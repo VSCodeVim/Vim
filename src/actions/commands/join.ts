@@ -6,7 +6,6 @@ import { Mode } from '../../mode/mode';
 import { RegisterMode } from '../../register/register';
 import { VimState } from '../../state/vimState';
 import { TextEditor } from '../../textEditor';
-import { isTextTransformation } from '../../transformations/transformations';
 import { BaseCommand, RegisterAction } from '../base';
 
 @RegisterAction
@@ -112,7 +111,7 @@ class ActionJoin extends BaseCommand {
     }
   }
 
-  public override async execCount(position: Position, vimState: VimState): Promise<void> {
+  public override async execCount(vimState: VimState): Promise<void> {
     const cursorsToIterateOver = [...vimState.cursors].sort((a, b) =>
       a.start.line > b.start.line ||
       (a.start.line === b.start.line && a.start.character > b.start.character)
@@ -123,6 +122,7 @@ class ActionJoin extends BaseCommand {
     const resultingCursors: Cursor[] = [];
     for (const [idx, { start, stop }] of cursorsToIterateOver.entries()) {
       this.multicursorIndex = idx;
+      vimState.recordedState.transformer.cursorIndex = idx;
 
       vimState.cursorStopPosition = stop;
       vimState.cursorStartPosition = start;
@@ -130,15 +130,9 @@ class ActionJoin extends BaseCommand {
       await this.execJoinLines(start, stop, vimState, vimState.recordedState.count || 1);
 
       resultingCursors.push(new Cursor(vimState.cursorStartPosition, vimState.cursorStopPosition));
-
-      for (const transformation of vimState.recordedState.transformer.transformations) {
-        if (isTextTransformation(transformation) && transformation.cursorIndex === undefined) {
-          transformation.cursorIndex = this.multicursorIndex;
-        }
-      }
     }
 
-    vimState.cursors = resultingCursors;
+    vimState.cursors.set(resultingCursors);
   }
 }
 
@@ -147,7 +141,7 @@ class ActionJoinVisualMode extends BaseCommand {
   modes = [Mode.Visual, Mode.VisualLine];
   keys = ['J'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const [start, end] = sorted(vimState.editor.selection.start, vimState.editor.selection.end);
 
     /**
@@ -163,7 +157,7 @@ class ActionJoinVisualBlockMode extends BaseCommand {
   modes = [Mode.VisualBlock];
   keys = ['J'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const [start, end] = sorted(vimState.cursorStartPosition, vimState.cursorStopPosition);
 
     vimState.currentRegisterMode = RegisterMode.CharacterWise;
@@ -179,13 +173,13 @@ class ActionJoinNoWhitespace extends BaseCommand {
 
   // gJ is essentially J without the edge cases. ;-)
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    if (position.line === vimState.document.lineCount - 1) {
+  public override async exec(vimState: VimState): Promise<void> {
+    if (vimState.cursor.stop.line === vimState.document.lineCount - 1) {
       return; // TODO: bell
     }
 
     const count = vimState.recordedState.count > 2 ? vimState.recordedState.count - 1 : 1;
-    await this.execJoin(count, position, vimState);
+    await this.execJoin(count, vimState.cursor.stop, vimState);
   }
 
   public async execJoin(count: number, position: Position, vimState: VimState): Promise<void> {
@@ -218,7 +212,7 @@ class ActionJoinNoWhitespaceVisualMode extends BaseCommand {
   modes = [Mode.Visual, Mode.VisualLine, Mode.VisualBlock];
   keys = ['g', 'J'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const [start, end] = sorted(vimState.cursorStartPosition, vimState.cursorStopPosition);
     const count = start.line === end.line ? 1 : end.line - start.line;
     await new ActionJoinNoWhitespace().execJoin(count, start, vimState);

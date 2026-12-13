@@ -48,11 +48,7 @@ export class PairMatcher {
     const linePosition = position.character;
     const lineCount = vimState.document.lineCount;
     const cursorChar = vimState.document.lineAt(position).text[position.character];
-    if (
-      allowCurrentPosition &&
-      vimState.cursorStartPosition.isEqual(vimState.cursorStopPosition) &&
-      cursorChar === charToFind
-    ) {
+    if (allowCurrentPosition && cursorChar === charToFind) {
       return position;
     }
 
@@ -135,6 +131,9 @@ export class PairMatcher {
     return undefined;
   }
 
+  /**
+   * @param allowCurrentPosition whether the character at `position` itself can be the match
+   */
   static nextPairedChar(
     position: Position,
     charToMatch: string,

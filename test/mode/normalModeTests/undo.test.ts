@@ -6,38 +6,14 @@ suite('Undo', () => {
 
   suite('u', () => {
     newTest({
-      title: 'Undo 1',
-      start: ['|'],
-      keysPressed: 'iabc<Esc>adef<Esc>uu',
-      end: ['|'],
-    });
-
-    newTest({
-      title: 'Undo 2',
-      start: ['|'],
-      keysPressed: 'iabc<Esc>adef<Esc>u',
-      end: ['ab|c'],
-    });
-
-    newTest({
       title: 'Undo cursor',
       start: ['|'],
-      keysPressed: 'Iabc<Esc>Idef<Esc>Ighi<Esc>uuu',
-      end: ['|'],
-    });
-
-    newTest({
-      title: 'Undo cursor 2',
-      start: ['|'],
-      keysPressed: 'Iabc<Esc>Idef<Esc>Ighi<Esc>uu',
-      end: ['|abc'],
-    });
-
-    newTest({
-      title: 'Undo cursor 3',
-      start: ['|'],
-      keysPressed: 'Iabc<Esc>Idef<Esc>Ighi<Esc>u',
-      end: ['|defabc'],
+      steps: [
+        { keysPressed: 'Iabc<Esc>Idef<Esc>Ighi<Esc>', end: ['gh|idefabc'] },
+        { keysPressed: 'u', end: ['|defabc'] },
+        { keysPressed: 'u', end: ['|abc'] },
+        { keysPressed: 'u', end: ['|'] },
+      ],
     });
 
     newTest({
@@ -51,8 +27,35 @@ suite('Undo', () => {
       title: "Can handle 'u' after :s/abc/def",
       start: ['Xa|bcX'],
       keysPressed: ':s/abc/def/\nu',
-      // TODO: Cursor position is wrong
-      end: ['Xa|bcX'],
+      end: ['|XabcX'],
+    });
+
+    newTest({
+      title: "'u' after :s goes to column 0, not the first non-blank",
+      start: ['  xx|abc'],
+      keysPressed: ':s/abc/def/\nu',
+      end: ['|  xxabc'],
+    });
+
+    newTest({
+      title: "'u' after :%s goes to the last changed line",
+      start: ['abc', 'xx', 'xx|xxx', 'xx', 'zzabc'],
+      keysPressed: ':%s/abc/def/\nu',
+      end: ['abc', 'xx', 'xxxxx', 'xx', '|zzabc'],
+    });
+
+    newTest({
+      title: "'u' after :s over a range goes to the last changed line, not the range end",
+      start: ['xxxx', 'yyabc', 'qq|qqqq', 'zzzz'],
+      keysPressed: ':1,4s/abc/def/\nu',
+      end: ['xxxx', '|yyabc', 'qqqqqq', 'zzzz'],
+    });
+
+    newTest({
+      title: "'u' after :%s that adds lines goes to the last changed line as it was before",
+      start: ['a|bc', 'xx', 'abc', 'yy'],
+      keysPressed: ':%s/abc/1\\r2/\nu',
+      end: ['abc', 'xx', '|abc', 'yy'],
     });
 
     newTest({
@@ -130,7 +133,6 @@ suite('Undo', () => {
       title: '<Left> in Replace mode creates undo point',
       start: ['|one_two_three'],
       keysPressed: 'R' + 'ONE' + '<left>' + 'TWO' + '<Esc>' + 'u',
-      // TODO: Cursor position is wrong
       end: ['ON|E_two_three'],
     });
 
@@ -138,7 +140,6 @@ suite('Undo', () => {
       title: '<Down> in Replace mode creates undo point',
       start: ['|one', 'two', 'three'],
       keysPressed: 'R' + 'ONE' + '<down>' + 'TWO' + '<Esc>' + 'u',
-      // TODO: Cursor position is wrong
       end: ['ONE', 'tw|o', 'three'],
     });
 
@@ -213,17 +214,15 @@ suite('Undo', () => {
     });
 
     newTest({
-      title: 'Redo',
+      title: 'Undo and redo insertions',
       start: ['|'],
-      keysPressed: 'iabc<Esc>adef<Esc>uu<C-r>',
-      end: ['|abc'],
-    });
-
-    newTest({
-      title: 'Redo',
-      start: ['|'],
-      keysPressed: 'iabc<Esc>adef<Esc>uu<C-r><C-r>',
-      end: ['abc|def'],
+      steps: [
+        { keysPressed: 'iabc<Esc>adef<Esc>', end: ['abcde|f'] },
+        { title: 'undo', keysPressed: 'u', end: ['ab|c'] },
+        { title: 'undo', keysPressed: 'u', end: ['|'] },
+        { title: 'redo', keysPressed: '<C-r>', end: ['|abc'] },
+        { title: 'redo', keysPressed: '<C-r>', end: ['abc|def'] },
+      ],
     });
 
     newTest({

@@ -16,7 +16,7 @@ abstract class CommandEditorScroll extends BaseCommand {
   abstract to: EditorScrollDirection;
   abstract by: EditorScrollByUnit;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const timesToRepeat = vimState.recordedState.count || 1;
     const scrolloff = configuration
       .getConfiguration('editor')
@@ -85,7 +85,8 @@ abstract class CommandScrollAndMoveCursor extends BaseCommand {
    */
   protected abstract getNumLines(visibleRanges: readonly vscode.Range[]): number;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
+    const position = vimState.cursor.stop;
     const { visibleRanges } = vimState.editor;
     if (visibleRanges.length === 0) {
       return;
@@ -188,14 +189,12 @@ class CommandCenterScroll extends BaseCommand {
 
   override preservesDesiredColumn = true;
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Don't run if there's an operator because the Sneak plugin uses <operator>z
-    return (
-      super.doesActionApply(vimState, keysPressed) && vimState.recordedState.operator === undefined
-    );
+  // Don't run if there's an operator because the Sneak plugin uses <operator>z
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.recordedState.operator === undefined;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     // In these modes you want to center on the cursor position
     vimState.editor.revealRange(
       new vscode.Range(vimState.cursorStopPosition, vimState.cursorStopPosition),
@@ -209,14 +208,12 @@ class CommandCenterScrollFirstChar extends BaseCommand {
   modes = [Mode.Normal, Mode.Visual, Mode.VisualLine, Mode.VisualBlock];
   keys = ['z', '.'];
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Don't run if there's an operator because the Sneak plugin uses <operator>z
-    return (
-      super.doesActionApply(vimState, keysPressed) && vimState.recordedState.operator === undefined
-    );
+  // Don't run if there's an operator because the Sneak plugin uses <operator>z
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.recordedState.operator === undefined;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     // In these modes you want to center on the cursor position
     // This particular one moves cursor to first non blank char though
     vimState.editor.revealRange(
@@ -239,18 +236,16 @@ class CommandTopScroll extends BaseCommand {
 
   override preservesDesiredColumn = true;
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Don't run if there's an operator because the Sneak plugin uses <operator>z
-    return (
-      super.doesActionApply(vimState, keysPressed) && vimState.recordedState.operator === undefined
-    );
+  // Don't run if there's an operator because the Sneak plugin uses <operator>z
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.recordedState.operator === undefined;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'revealLine',
       args: {
-        lineNumber: position.line,
+        lineNumber: vimState.cursor.stop.line,
         at: 'top',
       },
     });
@@ -262,20 +257,18 @@ class CommandTopScrollFirstChar extends BaseCommand {
   modes = [Mode.Normal, Mode.Visual, Mode.VisualLine, Mode.VisualBlock];
   keys = ['z', '\n'];
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Don't run if there's an operator because the Sneak plugin uses <operator>z
-    return (
-      super.doesActionApply(vimState, keysPressed) && vimState.recordedState.operator === undefined
-    );
+  // Don't run if there's an operator because the Sneak plugin uses <operator>z
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.recordedState.operator === undefined;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     // In these modes you want to center on the cursor position
     // This particular one moves cursor to first non blank char though
     vimState.postponedCodeViewChanges.push({
       command: 'revealLine',
       args: {
-        lineNumber: position.line,
+        lineNumber: vimState.cursor.stop.line,
         at: 'top',
       },
     });
@@ -295,18 +288,16 @@ class CommandBottomScroll extends BaseCommand {
 
   override preservesDesiredColumn = true;
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Don't run if there's an operator because the Sneak plugin uses <operator>z
-    return (
-      super.doesActionApply(vimState, keysPressed) && vimState.recordedState.operator === undefined
-    );
+  // Don't run if there's an operator because the Sneak plugin uses <operator>z
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.recordedState.operator === undefined;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     vimState.postponedCodeViewChanges.push({
       command: 'revealLine',
       args: {
-        lineNumber: position.line,
+        lineNumber: vimState.cursor.stop.line,
         at: 'bottom',
       },
     });
@@ -318,20 +309,18 @@ class CommandBottomScrollFirstChar extends BaseCommand {
   modes = [Mode.Normal, Mode.Visual, Mode.VisualLine, Mode.VisualBlock];
   keys = ['z', '-'];
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Don't run if there's an operator because the Sneak plugin uses <operator>z
-    return (
-      super.doesActionApply(vimState, keysPressed) && vimState.recordedState.operator === undefined
-    );
+  // Don't run if there's an operator because the Sneak plugin uses <operator>z
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.recordedState.operator === undefined;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     // In these modes you want to center on the cursor position
     // This particular one moves cursor to first non blank char though
     vimState.postponedCodeViewChanges.push({
       command: 'revealLine',
       args: {
-        lineNumber: position.line,
+        lineNumber: vimState.cursor.stop.line,
         at: 'bottom',
       },
     });

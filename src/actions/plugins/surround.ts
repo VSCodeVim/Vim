@@ -23,6 +23,7 @@ import {
   MoveQuoteMatch,
   MoveWordBegin,
 } from '../motion';
+import { Cursor } from './../../common/motion/cursor';
 import { PositionDiff, sorted } from './../../common/motion/position';
 import { configuration } from './../../configuration/configuration';
 import { DotCommandStatus, Mode } from './../../mode/mode';
@@ -71,8 +72,8 @@ export interface SurroundState {
 }
 
 abstract class SurroundOperator extends BaseOperator {
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return configuration.surround && super.doesActionApply(vimState, keysPressed);
+  protected override isEnabled(): boolean {
+    return configuration.surround;
   }
 }
 
@@ -82,7 +83,7 @@ class YankSurroundOperator extends SurroundOperator {
   public keys = ['<plugys>'];
   public modes = [Mode.Normal];
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(vimState: VimState, start: Position, end: Position): Promise<Cursor> {
     // reset surround state when run for first cursor
     if (!this.multicursorIndex) {
       vimState.surround = {
@@ -116,19 +117,19 @@ class YankSurroundOperator extends SurroundOperator {
     // then collect ranges for all cursors
     const multicursorIndex = this.multicursorIndex ?? 0;
     vimState.surround!.edges.push(getYankRanges());
-    vimState.cursorStartPosition = start;
     // when called from visual operator, use end for stop to keep visual selection
-    vimState.cursorStopPosition = vimState.currentMode === Mode.Visual ? end : start;
+    const cursor = new Cursor(start, vimState.currentMode === Mode.Visual ? end : start);
     await vimState.setCurrentMode(Mode.SurroundInputMode);
+    return cursor;
   }
 
   public override async runRepeat(
     vimState: VimState,
     position: Position,
     count: number,
-  ): Promise<void> {
+  ): Promise<Cursor> {
     // we want to act on range: first non whitespace to last non whitespace
-    await this.run(
+    return this.run(
       vimState,
       position.getLineBeginRespectingIndent(vimState.document),
       position
@@ -144,10 +145,9 @@ class CommandSurroundModeStartVisual extends SurroundOperator {
   modes = [Mode.Visual];
   keys = ['S'];
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(vimState: VimState, start: Position, end: Position): Promise<Cursor> {
     [start, end] = sorted(start, end);
-    await new YankSurroundOperator(this.multicursorIndex).run(vimState, start, end);
-    return;
+    return new YankSurroundOperator(this.multicursorIndex).run(vimState, start, end);
   }
 }
 
@@ -156,7 +156,7 @@ class CommandSurroundModeStartVisualLine extends SurroundOperator {
   modes = [Mode.VisualLine];
   keys = ['S'];
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(vimState: VimState, start: Position, end: Position): Promise<Cursor> {
     [start, end] = sorted(start.getLineBegin(), end.getLineEnd());
 
     // reset surround state when run for first cursor
@@ -178,10 +178,8 @@ class CommandSurroundModeStartVisualLine extends SurroundOperator {
       cursorIndex: this.multicursorIndex ?? 0,
     });
 
-    vimState.cursorStartPosition = start;
-    vimState.cursorStopPosition = end;
     await vimState.setCurrentMode(Mode.SurroundInputMode);
-    return;
+    return new Cursor(start, end);
   }
 }
 
@@ -191,10 +189,14 @@ abstract class CommandSurround extends BaseCommand {
   override runsOnceForEveryCursor() {
     return true;
   }
+
+  protected override isEnabled(): boolean {
+    return configuration.surround;
+  }
+
   public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
     const target = keysPressed[keysPressed.length - 1];
     return (
-      configuration.surround &&
       super.doesActionApply(vimState, keysPressed) &&
       SurroundHelper.edgePairings[target] !== undefined
     );
@@ -206,13 +208,12 @@ class CommandSurroundDeleteSurround extends CommandSurround {
   keys = ['<plugds>', '<any>'];
   keysHasCnt = false;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const target = this.keysPressed[this.keysPressed.length - 1];
     // for derived class, support ds2X
     if (this.keysHasCnt) {
       const cntKey = this.keysPressed[this.keysPressed.length - 2];
-      // eslint-disable-next-line radix
-      vimState.recordedState.count = parseInt(cntKey, undefined);
+      vimState.recordedState.count = parseInt(cntKey, 10);
     }
 
     // for this operator, we set surround state and execute for each cursor one at a time
@@ -227,7 +228,7 @@ class CommandSurroundDeleteSurround extends CommandSurround {
     // we need surround state initiated for this call
     const replaceRanges = await SurroundHelper.getReplaceRanges(
       vimState,
-      position,
+      vimState.cursor.stop,
       this.multicursorIndex ?? 0,
     );
 
@@ -251,13 +252,12 @@ class CommandSurroundChangeSurround extends CommandSurround {
   override isCompleteAction = false;
   keysHasCnt = false;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const target = this.keysPressed[this.keysPressed.length - 1];
     // for derived class, support ds2X
     if (this.keysHasCnt) {
       const cntKey = this.keysPressed[this.keysPressed.length - 2];
-      // eslint-disable-next-line radix
-      vimState.recordedState.count = parseInt(cntKey, undefined);
+      vimState.recordedState.count = parseInt(cntKey, 10);
     }
 
     // reset surround state when run for first cursor
@@ -274,7 +274,7 @@ class CommandSurroundChangeSurround extends CommandSurround {
     // we need state surround initiated for this call
     const replaceRanges = await SurroundHelper.getReplaceRanges(
       vimState,
-      position,
+      vimState.cursor.stop,
       this.multicursorIndex ?? 0,
     );
 
@@ -302,10 +302,14 @@ class CommandSurroundAddSurrounding extends BaseCommand {
   override runsOnceForEveryCursor() {
     return false;
   }
+
+  protected override isEnabled(): boolean {
+    return configuration.surround;
+  }
+
   public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
     const replacement = keysPressed[keysPressed.length - 1];
     return (
-      configuration.surround &&
       super.doesActionApply(vimState, keysPressed) &&
       replacement !== 't' && // do not run this for surrounding with a tag
       replacement !== '<' &&
@@ -315,7 +319,7 @@ class CommandSurroundAddSurrounding extends BaseCommand {
     );
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const replacement = this.keysPressed[this.keysPressed.length - 1];
 
     if (!vimState.surround || !SurroundHelper.edgePairings[replacement]) {
@@ -342,7 +346,7 @@ export class CommandSurroundAddSurroundingTag extends BaseCommand {
   override runsOnceForEveryCursor() {
     return false;
   }
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     if (!vimState.surround) {
       return;
     }
@@ -394,7 +398,7 @@ export class CommandSurroundAddSurroundingFunction extends BaseCommand {
   override runsOnceForEveryCursor() {
     return false;
   }
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     if (!vimState.surround) {
       return;
     }
@@ -541,9 +545,9 @@ class SurroundHelper {
 
     // we want start, end of executing movement for surround target count times from position
     const { removeSpace, movement } = target;
-    vimState.cursorStartPosition = position; // some textobj (MoveInsideCharacter) expect this
+    const cursor = Cursor.atPosition(position);
     const count = vimState.recordedState.count || 1;
-    const targetMovement = await movement().execActionWithCount(position, vimState, count);
+    const targetMovement = await movement().execActionWithCount(cursor, vimState, count);
     if (!isIMovement(targetMovement) || !!targetMovement.failed) {
       // we want as result an IMovement, that did not fail.
       return undefined;
@@ -592,12 +596,10 @@ class SurroundHelper {
         .getLeft(2)
         .prevWordStart(vimState.document, { wordType: WordType.TagName, inclusive: true });
       const closeTagNameEnd = rangeEnd.getLeft();
-      vimState.cursorStartPosition = position; // some textobj (MoveInsideCharacter) expect this
-      vimState.cursorStopPosition = position;
       const innerTag =
         count === 1
-          ? await new MoveInsideTag().execActionWithCount(position, vimState, 1)
-          : await new MoveAroundTag().execActionWithCount(position, vimState, count - 1);
+          ? await new MoveInsideTag().execActionWithCount(cursor, vimState, 1)
+          : await new MoveAroundTag().execActionWithCount(cursor, vimState, count - 1);
       if (!isIMovement(innerTag) || !!innerTag.failed) {
         return undefined;
       } else {

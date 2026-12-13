@@ -11,9 +11,11 @@ pnpm build-dev       # Fast dev build
 pnpm build           # Production build
 pnpm watch           # Rebuild on file changes
 
-npx gulp test                  # Run tests in Docker (preferred)
-npx gulp test --grep <REGEX>   # Run filtered tests in Docker (matches suite and test names)
-pnpm build-test && pnpm test   # Run tests locally (close all VS Code instances first)
+pnpm test-docker                 # Run tests in Docker (preferred)
+pnpm test-docker --grep <REGEX>  # Run filtered tests in Docker (matches suite and test names)
+pnpm test-docker --crlf          # Run tests in Docker with CRLF line endings, as on Windows
+pnpm test-docker --coverage      # Run tests in Docker and write a coverage report to coverage/
+pnpm build-test && pnpm test     # Run tests locally (close all VS Code instances first); add --coverage for a report
 pnpm build-dev && pnpm test-web  # Run web extension smoke tests (test/web/) in headless Chromium
 
 pnpm lint            # Check code style
@@ -22,7 +24,9 @@ pnpm prettier        # Format code
 pnpm prettier:check  # Check formatting
 ```
 
-`npx gulp test` needs Docker running; if it isn't, ask the user to start it rather than falling back to local tests. The container keeps its own `node_modules`, `out/`, and VS Code download in Docker volumes, so it doesn't use the host's build output.
+`pnpm test-docker` needs Docker running; if it isn't, ask the user to start it rather than falling back to local tests. The container keeps its own `node_modules`, `out/`, and VS Code download in Docker volumes, so it doesn't use the host's build output.
+
+`tsc` only type-checks; esbuild does all the building. `pnpm build-test` bundles the extension and every `*.test.ts` file together into `out/test.js`, which VS Code loads both as the extension and as the test runner, so tests share module state (e.g. `Globals`) with the extension.
 
 CI runs `pnpm prettier:check`, `pnpm lint`, and the tests on Ubuntu and Windows, plus the web smoke tests. The pre-commit hook runs `lint-staged`, which formats staged files with Prettier and runs `eslint --fix` on staged `.ts` files.
 
@@ -32,9 +36,9 @@ CI runs `pnpm prettier:check`, `pnpm lint`, and the tests on Ubuntu and Windows,
 
 Key directories:
 
-- `src/actions/` — Action base classes (`base.ts`), motions (`motion.ts`), operators (`operator.ts`, including commentary's `gc`/`gC`), and text objects
+- `src/actions/` — Action base classes (`base.ts`), motions (`motion.ts`), operators (`operator.ts`), and text objects
 - `src/actions/commands/` — Commands grouped by area (`insert.ts`, `search.ts`, `put.ts`, `visual.ts`, ...); large consolidated files are intentional
-- `src/actions/plugins/` — Emulated Vim plugins (easymotion, surround, sneak, camelCaseMotion, replaceWithRegister, targets, imswitcher)
+- `src/actions/plugins/` — Emulated Vim plugins (commentary, easymotion, surround, sneak, camelCaseMotion, replaceWithRegister, targets, indent-object, textobj-arguments, imswitcher)
 - `src/actions/languages/` — Language-specific motions (e.g. Python)
 - `src/textobject/` — Word, sentence, and paragraph logic used by motions and text objects
 - `src/mode/modeHandler.ts` — Central state machine; one instance per open editor
@@ -76,7 +80,9 @@ newTest({
 });
 ```
 
-Optional fields include `endMode`, `config` (a partial configuration applied for that test only), `registers`, `statusBar`, and `jumps`. Use `newTestWithRemaps` for remap behavior, and `newTestOnly` / `newTestSkip` to focus on or skip a test. Call `setupWorkspace()` from `test/testUtils.ts` in `suiteSetup` when a suite needs a specific file type or config.
+When `endMode` is a Visual mode, `end` marks each selection instead: `[` and `]` surround the characters from the anchor to the cursor, and `|` goes just before the character the cursor is on, which is the first or last one in the brackets, e.g. `a[b|c]d` (cursor on `c`) or `a[|bc]d` (cursor on `b`). A one-character selection is `a[|b]c`. In Visual Line and Visual Block mode the brackets still mark the anchor and cursor characters; the harness derives the expected line or block selections from them. Outside Visual modes, `[` and `]` are ordinary text. A failing check of the document or cursors prints the actual state in the same notation.
+
+Optional fields include `endMode` (defaults to `Mode.Normal`, so a test ending in any other mode must say so), `config` (a partial configuration applied for that test only), `remaps` (.vimrc lines such as `'nmap J jj'`), `registers`, `statusBar`, `jumps`, and `inputBox` (the text to enter when the keys open an input box, e.g. surround's tag prompt). For a test with several steps, each starting where the previous one ended, replace `keysPressed` and the expected fields with `steps`, a list of `{ title?, keysPressed, end?, ... }`. A step without `end` expects the document and cursors to be unchanged from the previous step. The remap timeout (`timeout` setting) runs on a fake clock and never fires by itself, so keys a step leaves buffered stay buffered for the next step. A step fires it, then checks the result, with `afterTimeout: { end?, ... }`. Use `newTestOnly` / `newTestSkip` to focus on or skip a test. Call `setupWorkspace()` from `test/testUtils.ts` in `suiteSetup` when a suite needs a specific file type or config. For finer control, `setConfig()` replaces the configuration, and `openNewFile()` opens another file.
 
 ## Conventions
 
@@ -90,5 +96,5 @@ Optional fields include `endMode`, `config` (a partial configuration applied for
 
 - [CONTRIBUTING.md](.github/CONTRIBUTING.md) — Setup, architecture deep-dive, release process
 - [README.md](README.md) — All supported settings, emulated plugins, keybindings
-- `gulpfile.js` — Build/test/release automation tasks
+- `build/` — Test container (`Dockerfile`, run by `dockerTest.js`) and build helper scripts
 - `package.json` — Extension manifest and all configuration schema definitions

@@ -6,7 +6,8 @@ import { IMovement } from '../actions/baseMotion';
 import { IEasyMotion } from '../actions/plugins/easymotion/types';
 import { SurroundState } from '../actions/plugins/surround';
 import { ExCommandLine, SearchCommandLine } from '../cmd_line/commandLine';
-import { Cursor } from '../common/motion/cursor';
+import { Cursor, ReadonlyCursor } from '../common/motion/cursor';
+import { Cursors } from '../common/motion/cursors';
 import { configuration } from '../configuration/configuration';
 import { DotCommandStatus, Mode, NormalCommandState } from '../mode/mode';
 import { ModeData } from '../mode/modeData';
@@ -24,7 +25,7 @@ interface IInputMethodSwitcher {
 
 interface IBaseMovement {
   execActionWithCount(
-    position: Position,
+    cursor: ReadonlyCursor,
     vimState: VimState,
     count: number,
   ): Promise<Position | IMovement>;
@@ -71,7 +72,7 @@ export class VimState implements vscode.Disposable {
    * Are multiple cursors currently present?
    */
   public get isMultiCursor(): boolean {
-    return this._cursors.length > 1;
+    return this.cursors.length > 1;
   }
 
   /**
@@ -149,54 +150,25 @@ export class VimState implements vscode.Disposable {
   }
 
   /**
-   * The position of every cursor. Will never be empty.
+   * Every cursor. Will never be empty.
    */
-  private _cursors: Cursor[] = [Cursor.atPosition(new Position(0, 0))];
+  public readonly cursors = new Cursors(() => this.document);
 
   /**
-   * The 'primary' or 'active' cursor.
-   * What this means is somewhat context dependent, but generally it's safe to
-   * use this when you only care about a single cursor.
+   * The primary cursor; see `Cursors.primary`.
    */
   public get cursor(): Cursor {
-    return this._cursors[0];
+    return this.cursors.primary;
   }
-  public set cursor(value: Cursor) {
-    this._cursors[0] = value;
-  }
-
-  public get cursors(): Cursor[] {
-    return this._cursors;
-  }
-  public set cursors(value: readonly Cursor[]) {
-    if (value.length === 0) {
-      Logger.warn('Tried to set VimState.cursors to an empty array');
-      return;
-    }
-
-    const map = new Map<string, Cursor>();
-    for (const cursor of value) {
-      if (!cursor.isValid(this.document)) {
-        Logger.warn(`Invalid cursor position: ${cursor.toString()}`);
-      }
-
-      // use a map to ensure no two cursors are at the same location.
-      map.set(cursor.toString(), cursor);
-    }
-
-    this._cursors = [...map.values()];
+  public set cursor(value: ReadonlyCursor) {
+    this.cursors.primary = value;
   }
 
   /**
-   * Initial state of cursors prior to any action being performed
+   * Initial state of cursors prior to any action being performed. A snapshot: it doesn't follow the
+   * cursors as they move.
    */
-  private _cursorsInitialState!: readonly Cursor[];
-  public get cursorsInitialState(): readonly Cursor[] {
-    return this._cursorsInitialState;
-  }
-  public set cursorsInitialState(cursors: readonly Cursor[]) {
-    this._cursorsInitialState = [...cursors];
-  }
+  public cursorsInitialState: readonly ReadonlyCursor[] = [];
 
   /**
    * Stores last visual mode as well as what was selected for `gv`
@@ -231,11 +203,6 @@ export class VimState implements vscode.Disposable {
   }
 
   public async setModeData(modeData: ModeData): Promise<void> {
-    if (modeData === undefined) {
-      // TODO: remove this once we're sure this is no longer an issue (#6500, #6464)
-      throw new Error('Tried setting modeData to undefined');
-    }
-
     await this.inputMethodSwitcher?.switchInputMethod(this.currentMode, modeData.mode);
     if (this.returnToInsertAfterCommand && modeData.mode === Mode.Insert) {
       this.returnToInsertAfterCommand = false;
@@ -259,17 +226,12 @@ export class VimState implements vscode.Disposable {
   }
 
   public async setCurrentMode(mode: Mode): Promise<void> {
-    if (mode === undefined) {
-      // TODO: remove this once we're sure this is no longer an issue (#6500, #6464)
-      throw new Error('Tried setting currentMode to undefined');
-    }
-
     await this.setModeData(
       mode === Mode.Replace
         ? {
             mode,
             replaceState: new ReplaceState(
-              this.cursors.map((cursor) => cursor.stop),
+              this.cursors.all.map((cursor) => cursor.stop),
               this.recordedState.count,
             ),
           }
@@ -288,6 +250,7 @@ export class VimState implements vscode.Disposable {
               ? {
                   mode,
                   highSurrogate: undefined,
+                  contentChanges: [],
                 }
               : { mode },
     );

@@ -15,13 +15,10 @@ import {
   keystrokesExpressionParser,
 } from '../vimscript/parserUtils';
 import {
-  Dot,
   ExecuteNormalTransformation,
-  InsertTextVSCodeTransformation,
+  ReplayActions,
   TextTransformations,
   Transformation,
-  areAllSameTransformation,
-  isMultiCursorTextTransformation,
   isTextTransformation,
   overlappingTransformations,
 } from './transformations';
@@ -35,7 +32,7 @@ export interface IModeHandler {
   runMacro(recordedMacro: RecordedState): Promise<void>;
   handleMultipleKeyEvents(keys: string[]): Promise<void>;
   handleKeyEvent(key: string): Promise<void>;
-  rerunRecordedState(transformation: Dot): Promise<void>;
+  replayActions(transformation: ReplayActions): Promise<void>;
 }
 
 export async function executeTransformations(
@@ -51,13 +48,7 @@ export async function executeTransformations(
   const textTransformations = transformations.filter((x): x is TextTransformations =>
     isTextTransformation(x),
   );
-  const multicursorTextTransformations: InsertTextVSCodeTransformation[] = transformations.filter(
-    (x): x is InsertTextVSCodeTransformation => isMultiCursorTextTransformation(x),
-  );
-
-  const otherTransformations = transformations.filter(
-    (x) => !isTextTransformation(x) && !isMultiCursorTextTransformation(x),
-  );
+  const otherTransformations = transformations.filter((x) => !isTextTransformation(x));
 
   const accumulatedPositionDifferences: { [key: number]: PositionDiff[] } = {};
 
@@ -74,9 +65,11 @@ export async function executeTransformations(
         break;
       case 'moveCursor':
         break;
-      default:
-        Logger.warn(`Unhandled text transformation type: ${command.type}.`);
+      default: {
+        const unhandled: never = command;
+        Logger.warn(`Unhandled text transformation: ${JSON.stringify(unhandled)}`);
         break;
+      }
     }
 
     if (command.diff) {
@@ -131,33 +124,29 @@ export async function executeTransformations(
     }
   }
 
-  if (multicursorTextTransformations.length > 0) {
-    if (areAllSameTransformation(multicursorTextTransformations)) {
-      /**
-       * Apply the transformation only once instead of to each cursor
-       * if they are all the same.
-       *
-       * This lets VSCode do multicursor snippets, auto braces and
-       * all the usual jazz VSCode does on text insertion.
-       */
-      const { text } = multicursorTextTransformations[0];
-
-      // await vscode.commands.executeCommand('default:type', { text });
-      await TextEditor.insert(vimState.editor, text);
-    } else {
-      Logger.warn(`Unhandled multicursor transformations. Not all transformations are the same!`);
-    }
-  }
-
   for (const transformation of otherTransformations) {
     switch (transformation.type) {
-      case 'insertTextVSCode':
-        await TextEditor.insert(vimState.editor, transformation.text);
-        vimState.cursor = Cursor.fromSelection(vimState.editor.selection);
+      case 'insertTextVSCode': {
+        const { editor } = vimState;
+        if (transformation.text.length === 1) {
+          // Typing it at every selection lets VS Code apply auto-closing
+          // brackets, snippets, etc. at each cursor
+          await TextEditor.insert(editor, transformation.text);
+        } else {
+          // Longer text (e.g. a surrogate pair) is inserted without VS Code's
+          // typing behavior, which would auto-close a "(" inside it
+          await editor.edit((builder) => {
+            for (const sel of editor.selections) {
+              builder.replace(sel, transformation.text);
+            }
+          });
+        }
+        vimState.cursors.set(editor.selections.map((sel) => Cursor.fromSelection(sel)));
         break;
+      }
 
-      case 'replayRecordedState':
-        await modeHandler.rerunRecordedState(transformation);
+      case 'replayActions':
+        await modeHandler.replayActions(transformation);
         break;
 
       case 'macro':
@@ -206,13 +195,6 @@ export async function executeTransformations(
             await modeHandler.handleMultipleKeyEvents(keyStrokes);
           }
 
-          // TODO: Copied from `BaseAction.execCount`. This is all terrible.
-          for (const t of vimState.recordedState.transformer.transformations) {
-            if (isTextTransformation(t) && t.cursorIndex === undefined) {
-              t.cursorIndex = 0;
-            }
-          }
-
           await executeTransformations(
             modeHandler,
             vimState.recordedState.transformer.transformations,
@@ -248,9 +230,11 @@ export async function executeTransformations(
         await vscode.commands.executeCommand(transformation.command, ...transformation.args);
         break;
 
-      default:
-        Logger.warn(`Unhandled text transformation type: ${transformation.type}.`);
+      default: {
+        const unhandled: never = transformation;
+        Logger.warn(`Unhandled transformation: ${JSON.stringify(unhandled)}`);
         break;
+      }
     }
   }
 
@@ -277,21 +261,23 @@ export async function executeTransformations(
   // We handle multiple cursors in a different way in visual block mode, unfortunately.
   // TODO - refactor that out!
   if (vimState.currentMode !== Mode.VisualBlock && !manuallySetCursorPositions) {
-    vimState.cursors = selections.map((sel, idx) => {
-      const diffs = accumulatedPositionDifferences[idx] ?? [];
-      if (vimState.recordedState.operatorPositionDiff) {
-        diffs.push(vimState.recordedState.operatorPositionDiff);
-      }
+    vimState.cursors.set(
+      selections.map((sel, idx) => {
+        const diffs = accumulatedPositionDifferences[idx] ?? [];
+        if (vimState.recordedState.operatorPositionDiff) {
+          diffs.push(vimState.recordedState.operatorPositionDiff);
+        }
 
-      return diffs.reduce(
-        (cursor, diff) =>
-          new Cursor(
-            cursor.start.add(vimState.document, diff),
-            cursor.stop.add(vimState.document, diff),
-          ),
-        Cursor.fromSelection(sel),
-      );
-    });
+        return diffs.reduce(
+          (cursor, diff) =>
+            new Cursor(
+              cursor.start.add(vimState.document, diff),
+              cursor.stop.add(vimState.document, diff),
+            ),
+          Cursor.fromSelection(sel),
+        );
+      }),
+    );
 
     vimState.recordedState.operatorPositionDiff = undefined;
   } else if (accumulatedPositionDifferences[0]?.length > 0) {

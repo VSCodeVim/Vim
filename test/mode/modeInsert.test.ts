@@ -5,9 +5,8 @@ import * as vscode from 'vscode';
 import { getAndUpdateModeHandler } from '../../extension';
 import { Mode } from '../../src/mode/mode';
 import { ModeHandler } from '../../src/mode/modeHandler';
-import { Configuration } from '../testConfiguration';
 import { newTest } from '../testSimplifier';
-import { assertEqualLines, reloadConfiguration, setupWorkspace } from './../testUtils';
+import { assertEqualLines, setConfig, setupWorkspace } from './../testUtils';
 
 suite('Mode Insert', () => {
   let modeHandler: ModeHandler;
@@ -338,7 +337,6 @@ suite('Mode Insert', () => {
     start: ['give me an a|:'],
     keysPressed: 'aa<Esc>4.',
     end: ['give me an a:aaaa|a'],
-    endMode: Mode.Normal,
   });
 
   newTest({
@@ -416,6 +414,54 @@ suite('Mode Insert', () => {
       end: ['XXX', '12XXX|3456'],
       endMode: Mode.Insert,
     });
+
+    newTest({
+      title: '<C-o>G moves to the last line without leaving a selection',
+      start: ['one', 'tw|o', '  three'],
+      keysPressed: 'i<C-o>G',
+      end: ['one', 'two', '  |three'],
+      endMode: Mode.Insert,
+    });
+
+    newTest({
+      title: '<C-o>gg moves to the first line without leaving a selection',
+      start: ['  one', 'two', 'thr|ee'],
+      keysPressed: 'i<C-o>gg',
+      end: ['  |one', 'two', 'three'],
+      endMode: Mode.Insert,
+    });
+
+    newTest({
+      title: '<C-o>2G moves to line 2 without leaving a selection',
+      start: ['one', 'two', 'thr|ee'],
+      keysPressed: 'i<C-o>2Gx',
+      end: ['one', 'x|two', 'three'],
+      endMode: Mode.Insert,
+    });
+
+    newTest({
+      title: '<C-o>2gg moves to line 2 without leaving a selection',
+      start: ['one', 'two', 'thr|ee'],
+      keysPressed: 'i<C-o>2ggx',
+      end: ['one', 'x|two', 'three'],
+      endMode: Mode.Insert,
+    });
+
+    newTest({
+      title: '<C-o>H and <C-o>L move without leaving a selection',
+      start: ['one', 'tw|o', 'three'],
+      keysPressed: 'i<C-o>L' + 'x' + '<C-o>H' + 'y',
+      end: ['y|one', 'two', 'xthree'],
+      endMode: Mode.Insert,
+    });
+
+    newTest({
+      title: 'Typing after <C-o>G inserts text instead of replacing a selection',
+      start: ['one', 'tw|o', 'three'],
+      keysPressed: 'i<C-o>Gx',
+      end: ['one', 'two', 'x|three'],
+      endMode: Mode.Insert,
+    });
   });
 
   newTest({
@@ -430,6 +476,34 @@ suite('Mode Insert', () => {
     start: ['tes|t'],
     keysPressed: '3a=<Esc>',
     end: ['test==|='],
+  });
+
+  newTest({
+    title: 'Can perform insert command prefixed with register',
+    start: ['te|st'],
+    keysPressed: '"ai_<Esc>',
+    end: ['te|_st'],
+  });
+
+  newTest({
+    title: 'Can perform append command prefixed with register',
+    start: ['te|st'],
+    keysPressed: '"aa=<Esc>',
+    end: ['tes|=t'],
+  });
+
+  newTest({
+    title: 'Can perform insert command prefixed with count and register',
+    start: ['te|st'],
+    keysPressed: '2"ai_<Esc>',
+    end: ['te_|_st'],
+  });
+
+  newTest({
+    title: 'Can perform append command prefixed with register and count',
+    start: ['te|st'],
+    keysPressed: '"a2a=<Esc>',
+    end: ['tes=|=t'],
   });
 
   newTest({
@@ -474,6 +548,22 @@ suite('Mode Insert', () => {
     end: ['fun', 'fun', 'fun', 'fun', 'fu|n', 'foobar'],
   });
 
+  newTest({
+    title: "'o' with count copies a tab indent to every new line",
+    editorOptions: { insertSpaces: false, tabSize: 4 },
+    start: ['\t\t|foobar'],
+    keysPressed: '3ofun<Esc>',
+    end: ['\t\tfoobar', '\t\tfu|n', '\t\tfun', '\t\tfun'],
+  });
+
+  newTest({
+    title: "'O' with count copies a tab indent to every new line",
+    editorOptions: { insertSpaces: false, tabSize: 4 },
+    start: ['\t\t|foobar'],
+    keysPressed: '3Ofun<Esc>',
+    end: ['\t\tfun', '\t\tfun', '\t\tfu|n', '\t\tfoobar'],
+  });
+
   // This corner case caused an issue, see #3915
   newTest({
     title: 'Can handle backspace at beginning of line with all spaces',
@@ -504,7 +594,7 @@ suite('Mode Insert', () => {
   });
 
   test('Can handle custom digraph insert', async () => {
-    await reloadConfiguration(new Configuration({ digraphs: { 'R!': ['🚀', [55357, 56960]] } }));
+    await setConfig({ digraphs: { 'R!': ['🚀', [55357, 56960]] } });
     await modeHandler.handleMultipleKeyEvents(['i', '<C-k>', 'R', '!', '<C-k>', '!', 'R']);
     assertEqualLines(['🚀🚀']);
   });
@@ -662,6 +752,16 @@ suite('Mode Insert', () => {
       start: ['\tx|yz'],
       keysPressed: 'i' + '<C-t>',
       end: ['\t\tx|yz'],
+      endMode: Mode.Insert,
+    });
+
+    newTest({
+      title: "<C-t> increases indent (tab, editor's tab size differs from 'tabstop')",
+      config: { tabstop: 2 },
+      editorOptions: { insertSpaces: false, tabSize: 4 },
+      start: ['x|yz'],
+      keysPressed: 'i' + '<C-t>',
+      end: ['\tx|yz'],
       endMode: Mode.Insert,
     });
   });

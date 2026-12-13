@@ -44,13 +44,10 @@ export class HistoryCommand extends ExCommand {
   async execute(vimState: VimState): Promise<void> {
     switch (this.arguments.type) {
       case HistoryCommandType.Cmd:
-        await new ShowCommandHistory().exec(vimState.cursorStopPosition, vimState);
+        await new ShowCommandHistory().exec(vimState);
         break;
       case HistoryCommandType.Search:
-        await new ShowSearchHistory(SearchDirection.Forward).exec(
-          vimState.cursorStopPosition,
-          vimState,
-        );
+        await new ShowSearchHistory(SearchDirection.Forward).exec(vimState);
         break;
       // TODO: Implement these
       case HistoryCommandType.Expr:

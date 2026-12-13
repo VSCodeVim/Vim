@@ -1,6 +1,5 @@
 import * as vscode from 'vscode';
 
-import { Position } from 'vscode';
 import { VimError } from '../../error';
 import { Mode } from '../../mode/mode';
 import { globalState } from '../../state/globalState';
@@ -17,7 +16,7 @@ class GoToDeclaration extends BaseCommand {
   ];
   override isJump = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vscode.commands.executeCommand('editor.action.goToDeclaration');
 
     if (vimState.editor === vscode.window.activeTextEditor) {
@@ -34,7 +33,7 @@ class GoToDefinition extends BaseCommand {
   keys = ['<C-]>'];
   override isJump = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vscode.commands.executeCommand('editor.action.revealDefinition');
 
     if (vimState.editor === vscode.window.activeTextEditor) {
@@ -49,7 +48,7 @@ class OpenLink extends BaseCommand {
   modes = [Mode.Normal, Mode.Visual, Mode.VisualLine, Mode.VisualBlock];
   keys = ['g', 'x'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     void vscode.commands.executeCommand('editor.action.openLink');
   }
 }
@@ -60,7 +59,7 @@ class GoBackInChangelist extends BaseCommand {
   keys = ['g', ';'];
   override isJump = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const prevPos = vimState.historyTracker.prevChangeInChangeList();
 
     if (prevPos instanceof VimError) {
@@ -77,7 +76,7 @@ class GoForwardInChangelist extends BaseCommand {
   keys = ['g', ','];
   override isJump = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const nextPos = vimState.historyTracker.nextChangeInChangeList();
 
     if (nextPos instanceof VimError) {
@@ -97,8 +96,8 @@ class NavigateBack extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    await globalState.jumpTracker.jumpBack(position, vimState);
+  public override async exec(vimState: VimState): Promise<void> {
+    await globalState.jumpTracker.jumpBack(vimState.cursor.stop, vimState);
   }
 }
 
@@ -111,7 +110,7 @@ class NavigateForward extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    await globalState.jumpTracker.jumpForward(position, vimState);
+  public override async exec(vimState: VimState): Promise<void> {
+    await globalState.jumpTracker.jumpForward(vimState.cursor.stop, vimState);
   }
 }

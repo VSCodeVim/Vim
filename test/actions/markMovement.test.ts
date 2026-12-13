@@ -51,6 +51,11 @@ suite('mark movement', () => {
     documentA = await workspace.openTextDocument({
       content: `line 1\n    line 2 with 4 spaces of indentation\nline 3\n`,
     });
+
+    // Give both documents tabs, so the next `cleanUpWorkspace` closes them. VS Code eventually
+    // opens a tab for an unsaved untitled document that has none, which would land in a later test.
+    await window.showTextDocument(documentB);
+    await window.showTextDocument(documentA);
   });
 
   const newMarkTests = (
@@ -98,7 +103,7 @@ suite('mark movement', () => {
 
           // Act & Assert
           await assert.rejects(
-            () => movement.execAction(vimState.cursorStartPosition, vimState),
+            () => movement.execAction(vimState.cursor, vimState),
             (err) => {
               assert.deepStrictEqual(err, expectError);
               return true;
@@ -111,7 +116,7 @@ suite('mark movement', () => {
           const movement = await arrangeTest();
 
           // Act
-          const result = await movement.execAction(vimState.cursorStartPosition, vimState);
+          const result = await movement.execAction(vimState.cursor, vimState);
 
           // Assert
           const _expect = expect ?? mark;
@@ -119,7 +124,11 @@ suite('mark movement', () => {
             assert.deepStrictEqual(result, _expect.position, 'returned position must be correct');
           } else {
             // Movement fails so our position in the starting document doesn't get changed
-            assert.deepStrictEqual(result, failedMovement(vimState), 'movement should have failed');
+            assert.deepStrictEqual(
+              result,
+              failedMovement(vimState.cursor),
+              'movement should have failed',
+            );
           }
 
           if (_expect.document) {
@@ -337,7 +346,7 @@ suite('mark movement', () => {
       const movement = new MarkMovementBOL(["'", 'a']);
 
       // Act & Assert
-      await assert.rejects(() => movement.execAction(vimState.cursorStartPosition, vimState));
+      await assert.rejects(() => movement.execAction(vimState.cursor, vimState));
     });
   });
 
@@ -523,7 +532,7 @@ suite('mark movement', () => {
       const movement = new MarkMovement(['`', 'a']);
 
       // Act & Assert
-      await assert.rejects(() => movement.execAction(vimState.cursorStartPosition, vimState));
+      await assert.rejects(() => movement.execAction(vimState.cursor, vimState));
     });
   });
 });

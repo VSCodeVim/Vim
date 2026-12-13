@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import { Position } from 'vscode';
 import { Cursor } from './common/motion/cursor';
 import { configuration } from './configuration/configuration';
-import { visualBlockGetBottomRightPosition, visualBlockGetTopLeftPosition } from './mode/mode';
+import { visualBlockBounds } from './mode/mode';
 import { VimState } from './state/vimState';
 import { Logger } from './util/logger';
 import { clamp } from './util/util';
@@ -161,16 +161,22 @@ export class TextEditor {
   /**
    * @returns `line` with its indentation replaced with `screenCharacters` visible columns of whitespace
    */
-  static setIndentationLevel(line: string, screenCharacters: number, expandtab: boolean): string {
-    const tabSize = configuration.tabstop;
+  static setIndentationLevel(
+    line: string,
+    screenCharacters: number,
+    editorOptions: vscode.TextEditorOptions,
+  ): string {
+    // An editor's options are always resolved, so these are a number and a boolean
+    const tabSize = Number(editorOptions.tabSize);
 
     if (screenCharacters < 0) {
       screenCharacters = 0;
     }
 
-    const indentString = expandtab
+    const indentString = editorOptions.insertSpaces
       ? ' '.repeat(screenCharacters)
-      : '\t'.repeat(screenCharacters / tabSize) + ' '.repeat(screenCharacters % tabSize);
+      : '\t'.repeat(Math.floor(screenCharacters / tabSize)) +
+        ' '.repeat(screenCharacters % tabSize);
 
     return line.replace(/^\s*/, indentString);
   }
@@ -215,8 +221,7 @@ export class TextEditor {
 
     cursor ??= vimState.cursor;
 
-    const topLeft = visualBlockGetTopLeftPosition(cursor.start, cursor.stop);
-    const bottomRight = visualBlockGetBottomRightPosition(cursor.start, cursor.stop);
+    const { topLeft, bottomRight } = visualBlockBounds(cursor);
 
     const [itrStart, itrEnd] = reverse
       ? [bottomRight.line, topLeft.line]

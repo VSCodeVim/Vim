@@ -12,14 +12,12 @@ abstract class CommandFold extends BaseCommand {
   abstract commandName: string;
   direction: FoldDirection | undefined;
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    // Don't run if there's an operator because the Sneak plugin uses <operator>z
-    return (
-      super.doesActionApply(vimState, keysPressed) && vimState.recordedState.operator === undefined
-    );
+  // Don't run if there's an operator because the Sneak plugin uses <operator>z
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.recordedState.operator === undefined;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const timesToRepeat = vimState.recordedState.count || 1;
     const args =
       this.direction !== undefined
@@ -83,13 +81,13 @@ class AddFold extends BaseOperator {
 
   readonly commandName = 'editor.createFoldingRangeFromSelection';
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(vimState: VimState, start: Position, end: Position): Promise<Cursor> {
     const previousSelections = vimState.lastVisualSelection; // keep in case of Normal mode
     vimState.editor.selection = new vscode.Selection(start, end);
     await vscode.commands.executeCommand(this.commandName);
     vimState.lastVisualSelection = previousSelections;
-    vimState.cursors = [Cursor.atPosition(start)];
     await vimState.setCurrentMode(Mode.Normal); // Vim behavior
+    return Cursor.atPosition(start);
   }
 }
 
@@ -99,14 +97,13 @@ class RemoveFold extends BaseCommand {
   keys = ['z', 'd'];
   readonly commandName = 'editor.removeManualFoldingRanges';
 
-  override async exec(position: Position, vimState: VimState): Promise<void> {
+  override async exec(vimState: VimState): Promise<void> {
+    const position = vimState.cursor.stop;
     await vscode.commands.executeCommand(this.commandName);
 
-    vimState.cursors = [
-      Cursor.atPosition(
-        vimState.currentMode === Mode.Visual ? vimState.editor.selection.start : position,
-      ),
-    ];
+    vimState.cursors.collapseTo(
+      vimState.currentMode === Mode.Visual ? vimState.editor.selection.start : position,
+    );
     await vimState.setCurrentMode(Mode.Normal); // Vim behavior
   }
 }

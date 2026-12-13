@@ -83,8 +83,6 @@ export class WriteCommand extends ExCommand {
     }
   }
 
-  // TODO: Aparentemente foi tudo, claro que falta alguns ERRORS e bla bla bla tipo o do :w 8/ E212 mas fds o E357 sobrepoe
-  // TODO: fazer PR (#1876)
   private async saveAs(vimState: VimState, fileName: string): Promise<void> {
     try {
       const filePath = path.resolve(path.dirname(vimState.document.fileName), fileName);

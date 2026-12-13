@@ -3,9 +3,8 @@ import { QuickPickItem, window } from 'vscode';
 // eslint-disable-next-line id-denylist
 import { Parser, alt, noneOf, optWhitespace, regexp, seq, string, whitespace } from 'parsimmon';
 import { Position } from 'vscode';
-import { Cursor } from '../../common/motion/cursor';
 import { VimError } from '../../error';
-import { IMark } from '../../history/historyTracker';
+import { IMark, isGlobalMark } from '../../history/historyTracker';
 import { VimState } from '../../state/vimState';
 import { ExCommand } from '../../vimscript/exCommand';
 import { LineRange } from '../../vimscript/lineRange';
@@ -22,7 +21,7 @@ class MarkQuickPickItem implements QuickPickItem {
   constructor(vimState: VimState, mark: IMark) {
     this.mark = mark;
     this.label = mark.name;
-    if (mark.isUppercaseMark && mark.document !== vimState.document) {
+    if (isGlobalMark(mark) && mark.document !== vimState.document) {
       this.description = mark.document.fileName;
     } else {
       this.description = vimState.document.lineAt(mark.position).text.trim();
@@ -56,7 +55,7 @@ export class MarksCommand extends ExCommand {
         canPickMany: false,
       });
       if (item) {
-        vimState.cursors = [Cursor.atPosition(item.mark.position)];
+        vimState.cursors.collapseTo(item.mark.position);
       }
     } else {
       void window.showInformationMessage('No marks set');
@@ -150,8 +149,7 @@ export class MarkCommand extends ExCommand {
   }
 
   async execute(vimState: VimState): Promise<void> {
-    const position = vimState.cursorStopPosition;
-    vimState.historyTracker.addMark(vimState.document, position, this.markName);
+    vimState.historyTracker.addMark(vimState.document, vimState.cursor.stop, this.markName);
   }
 
   override async executeWithRange(vimState: VimState, range: LineRange): Promise<void> {

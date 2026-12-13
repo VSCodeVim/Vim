@@ -182,13 +182,12 @@ class DecorationImpl {
     this.default = vscode.window.createTextEditorDecorationType({
       backgroundColor: new vscode.ThemeColor('editorCursor.foreground'),
       borderColor: new vscode.ThemeColor('editorCursor.foreground'),
-      dark: {
-        color: 'rgb(81,80,82)',
-      },
-      light: {
-        // used for light colored themes
-        color: 'rgb(255, 255, 255)',
-      },
+      // Draw the character under the cursor in the color VS Code's own block cursor uses:
+      // `editorCursor.background`, or, since few themes set it, the inverse of the cursor color
+      // (like VS Code's `Color.opposite()`). A `ThemeColor` can't express the fallback, so use CSS.
+      color:
+        'var(--vscode-editorCursor-background, ' +
+        'rgb(from var(--vscode-editorCursor-foreground) calc(255 - r) calc(255 - g) calc(255 - b) / alpha))',
       borderStyle: 'solid',
       borderWidth: '1px',
     });

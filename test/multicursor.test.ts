@@ -1,16 +1,11 @@
-import * as assert from 'assert';
-import { getAndUpdateModeHandler } from '../extension';
-import { ModeHandler } from '../src/mode/modeHandler';
+import * as vscode from 'vscode';
+import { Mode } from '../src/mode/mode';
+import { ModeHandlerMap } from '../src/mode/modeHandlerMap';
 import { newTest, newTestSkip } from './testSimplifier';
 import { assertEqualLines, setupWorkspace } from './testUtils';
 
 suite('Multicursor', () => {
-  let modeHandler: ModeHandler;
-
-  setup(async () => {
-    await setupWorkspace();
-    modeHandler = (await getAndUpdateModeHandler())!;
-  });
+  setup(setupWorkspace);
 
   suite('Motions', () => {
     for (const foldfix of [true, false]) {
@@ -87,6 +82,80 @@ suite('Multicursor', () => {
     });
 
     // TODO: VisualBlock mode
+
+    newTest({
+      title: 'dit on empty tag blocks moves each cursor inside its own tag',
+      start: ['<bli|nk></blink>', '<a|></a>'],
+      keysPressed: 'dit',
+      end: ['<blink>|</blink>', '<a>|</a>'],
+    });
+  });
+
+  suite('Insert', () => {
+    newTest({
+      title: 'Typing inserts the text once at each cursor',
+      start: ['|one', '|two', '|three'],
+      keysPressed: 'iab<Esc>',
+      end: ['a|bone', 'a|btwo', 'a|bthree'],
+    });
+
+    newTest({
+      title: 'Typing ( auto-closes the bracket at each cursor',
+      start: ['on|e', 'tw|o'],
+      keysPressed: 'A(',
+      end: ['one(|)', 'two(|)'],
+      endMode: Mode.Insert,
+    });
+
+    test('Typing a surrogate pair sent as two keys inserts it once at each cursor', async () => {
+      // `newTest` splits keys by code point, so it can't send the two halves separately
+      const editor = vscode.window.activeTextEditor!;
+      await editor.edit((builder) => builder.insert(new vscode.Position(0, 0), 'one\none'));
+      editor.selections = [new vscode.Selection(0, 0, 0, 0), new vscode.Selection(1, 0, 1, 0)];
+      ModeHandlerMap.clear();
+      const [modeHandler] = await ModeHandlerMap.getOrCreate(editor);
+
+      await modeHandler.handleMultipleKeyEvents(['i', '\ud83d', '\ude04', '<Esc>']);
+      assertEqualLines(['😄one', '😄one']);
+    });
+  });
+
+  suite('Operators', () => {
+    newTest({
+      title: 'y moves each cursor to the start of its own yanked text',
+      start: ['foo b|ar', 'foo ba|r'],
+      keysPressed: 'yb',
+      end: ['foo |bar', 'foo |bar'],
+    });
+
+    newTest({
+      title: 'gr with an empty register keeps every cursor',
+      config: { replaceWithRegister: true },
+      start: ['f|oo', 'b|ar'],
+      keysPressed: 'grr',
+      end: ['f|oo', 'b|ar'],
+    });
+
+    newTest({
+      title: 'V> indents each line once',
+      start: ['|a', '|b'],
+      keysPressed: 'V>',
+      end: ['  |a', '  |b'],
+    });
+
+    newTest({
+      title: 'v> indents each line once',
+      start: ['|ab', '|cd'],
+      keysPressed: 'vl>',
+      end: ['  |ab', '  |cd'],
+    });
+
+    newTest({
+      title: 'V< outdents each line once',
+      start: ['    |a', '    |b'],
+      keysPressed: 'V<',
+      end: ['  |a', '  |b'],
+    });
   });
 
   suite('Replace', () => {
@@ -95,6 +164,29 @@ suite('Multicursor', () => {
       start: ['|cat', 'c|at', 'ca|t'],
       keysPressed: 'rX',
       end: ['|Xat', 'c|Xt', 'ca|X'],
+    });
+
+    newTest({
+      title: 'r<CR> (Normal mode) inserts one line break at each cursor',
+      start: ['a|bc', 'd|ef'],
+      keysPressed: 'r\n',
+      end: ['a', '|c', 'd', '|f'],
+    });
+
+    newTest({
+      title: 'r<Tab> (Normal mode) inserts one tab at each cursor',
+      editorOptions: { insertSpaces: false },
+      start: ['a|bc', 'd|ef'],
+      keysPressed: 'r<tab>',
+      end: ['a|\tc', 'd|\tf'],
+    });
+
+    newTest({
+      title: 'R<Tab> inserts one tab at each cursor',
+      editorOptions: { insertSpaces: false },
+      start: ['a|bc', 'd|ef'],
+      keysPressed: 'R<tab><Esc>',
+      end: ['a|\tc', 'd|\tf'],
     });
 
     newTest({
@@ -112,82 +204,64 @@ suite('Multicursor', () => {
     });
   });
 
-  test('can add multiple cursors below', async () => {
-    await setupWorkspace({ fileContent: ['11', '22'] });
-    await modeHandler.handleMultipleKeyEvents(['g', 'g']);
-
-    if (process.platform === 'darwin') {
-      await modeHandler.handleMultipleKeyEvents(['<D-alt+down>']);
-    } else {
-      await modeHandler.handleMultipleKeyEvents(['<C-alt+down>']);
-    }
-
-    assert.strictEqual(modeHandler.vimState.cursors.length, 2, 'Cursor successfully created.');
-    await modeHandler.handleMultipleKeyEvents(['c', 'w', '3', '3', '<Esc>']);
-    assertEqualLines(['33', '33']);
+  newTest({
+    title: 'can add multiple cursors below',
+    start: ['|11', '22'],
+    steps: [
+      {
+        keysPressed: process.platform === 'darwin' ? '<D-alt+down>' : '<C-alt+down>',
+        end: ['|11', '|22'],
+      },
+      { keysPressed: 'cw33<Esc>', end: ['3|3', '3|3'] },
+    ],
   });
 
-  test('can add multiple cursors above', async () => {
-    await setupWorkspace({ fileContent: ['11', '22', '33'] });
-    await modeHandler.handleMultipleKeyEvents(['G']);
-
-    if (process.platform === 'darwin') {
-      await modeHandler.handleMultipleKeyEvents(['<D-alt+up>', '<D-alt+up>']);
-    } else {
-      await modeHandler.handleMultipleKeyEvents(['<C-alt+up>', '<C-alt+up>']);
-    }
-
-    assert.strictEqual(modeHandler.vimState.cursors.length, 3, 'Cursor successfully created.');
-    await modeHandler.handleMultipleKeyEvents(['c', 'w', '4', '4', '<Esc>']);
-    assertEqualLines(['44', '44', '44']);
+  newTest({
+    title: 'can add multiple cursors above',
+    start: ['11', '22', '|33'],
+    steps: [
+      {
+        keysPressed: (process.platform === 'darwin' ? '<D-alt+up>' : '<C-alt+up>').repeat(2),
+        end: ['|11', '|22', '|33'],
+      },
+      { keysPressed: 'cw44<Esc>', end: ['4|4', '4|4', '4|4'] },
+    ],
   });
 
-  test('viwd with multicursors deletes the words and keeps the cursors', async () => {
-    await setupWorkspace({ fileContent: ['foo dont delete', 'bar', 'dont foo'] });
-    await modeHandler.handleMultipleKeyEvents(['g', 'g']);
-
-    await modeHandler.handleMultipleKeyEvents(['g', 'b', 'g', 'b', '<Esc>', 'b']);
-
-    assert.strictEqual(modeHandler.vimState.cursors.length, 2, 'Cursor successfully created.');
-    await modeHandler.handleMultipleKeyEvents(['v', 'i', 'w', 'd']);
-    assertEqualLines([' dont delete', 'bar', 'dont ']);
-    assert.strictEqual(modeHandler.vimState.cursors.length, 2);
+  newTest({
+    title: 'viwd with multicursors deletes the words and keeps the cursors',
+    start: ['|foo dont delete', 'bar', 'dont foo'],
+    steps: [
+      { keysPressed: 'gbgb<Esc>b', end: ['|foo dont delete', 'bar', 'dont |foo'] },
+      { keysPressed: 'viwd', end: ['| dont delete', 'bar', 'dont| '] },
+    ],
   });
 
-  test('vibd with multicursors deletes the content between brackets and keeps the cursors', async () => {
-    await setupWorkspace({ fileContent: ['[(foo) asd ]', '[(bar) asd ]', '[(foo) asd ]'] });
-    await modeHandler.handleMultipleKeyEvents(['g', 'g', 'l', 'l']);
-
-    await modeHandler.handleMultipleKeyEvents(['g', 'b', 'g', 'b', '<Esc>', 'b']);
-
-    assert.strictEqual(modeHandler.vimState.cursors.length, 2, 'Cursor successfully created.');
-    await modeHandler.handleMultipleKeyEvents(['v', 'i', 'b', 'd']);
-    assertEqualLines(['[() asd ]', '[(bar) asd ]', '[() asd ]']);
-    assert.strictEqual(modeHandler.vimState.cursors.length, 2);
+  newTest({
+    title: 'vibd with multicursors deletes the content between brackets and keeps the cursors',
+    start: ['[(|foo) asd ]', '[(bar) asd ]', '[(foo) asd ]'],
+    steps: [
+      { keysPressed: 'gbgb<Esc>b', end: ['[(|foo) asd ]', '[(bar) asd ]', '[(|foo) asd ]'] },
+      { keysPressed: 'vibd', end: ['[(|) asd ]', '[(bar) asd ]', '[(|) asd ]'] },
+    ],
   });
 
-  test('vi[d with multicursors deletes the content between brackets and keeps the cursors', async () => {
-    await setupWorkspace({ fileContent: ['[(foo) asd ]', '[(bar) asd ]', '[(foo) asd ]'] });
-    await modeHandler.handleMultipleKeyEvents(['g', 'g', 'l', 'l']);
-
-    await modeHandler.handleMultipleKeyEvents(['g', 'b', 'g', 'b', '<Esc>', 'b']);
-
-    assert.strictEqual(modeHandler.vimState.cursors.length, 2, 'Cursor successfully created.');
-    await modeHandler.handleMultipleKeyEvents(['v', 'i', '[', 'd']);
-    assertEqualLines(['[]', '[(bar) asd ]', '[]']);
-    assert.strictEqual(modeHandler.vimState.cursors.length, 2);
+  newTest({
+    title: 'vi[d with multicursors deletes the content between brackets and keeps the cursors',
+    start: ['[(|foo) asd ]', '[(bar) asd ]', '[(foo) asd ]'],
+    steps: [
+      { keysPressed: 'gbgb<Esc>b', end: ['[(|foo) asd ]', '[(bar) asd ]', '[(|foo) asd ]'] },
+      { keysPressed: 'vi[d', end: ['[|]', '[(bar) asd ]', '[|]'] },
+    ],
   });
 
-  test('vitd with multicursors deletes the content between tags and keeps the cursors', async () => {
-    await setupWorkspace({ fileContent: ['<div> foo bar</div> asd', '<div>foo asd</div>'] });
-    await modeHandler.handleMultipleKeyEvents(['g', 'g', 'W']);
-
-    await modeHandler.handleMultipleKeyEvents(['g', 'b', 'g', 'b', '<Esc>', 'b']);
-
-    assert.strictEqual(modeHandler.vimState.cursors.length, 2, 'Cursor successfully created.');
-    await modeHandler.handleMultipleKeyEvents(['v', 'i', 't', 'd']);
-    assertEqualLines(['<div></div> asd', '<div></div>']);
-    assert.strictEqual(modeHandler.vimState.cursors.length, 2);
+  newTest({
+    title: 'vitd with multicursors deletes the content between tags and keeps the cursors',
+    start: ['<div> |foo bar</div> asd', '<div>foo asd</div>'],
+    steps: [
+      { keysPressed: 'gbgb<Esc>b', end: ['<div> |foo bar</div> asd', '<div>|foo asd</div>'] },
+      { keysPressed: 'vitd', end: ['<div>|</div> asd', '<div>|</div>'] },
+    ],
   });
 
   newTest({

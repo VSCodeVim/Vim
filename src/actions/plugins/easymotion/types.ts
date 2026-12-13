@@ -64,7 +64,7 @@ export interface EasyMotionSearchAction {
   /**
    * Command to execute when it should fire
    */
-  fire(position: Position, vimState: VimState): Promise<void>;
+  fire(vimState: VimState): Promise<void>;
   getMatches(position: Position, vimState: VimState): Match[];
   readonly searchCharCount: number;
 }

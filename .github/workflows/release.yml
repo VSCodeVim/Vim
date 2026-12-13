@@ -8,6 +8,11 @@ on:
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      # Creating the GitHub release needs write access
+      contents: write
+      # Publishing to the VS Code Marketplace authenticates with an OIDC token
+      id-token: write
     steps:
       - name: Checkout VSCodeVim
         uses: actions/checkout@v7
@@ -41,38 +46,19 @@ jobs:
       - name: Build extension package
         id: build_vsix
         run: |
-          pnpm package;
-          echo ::set-output name=vsix_path::$(ls *.vsix);
+          pnpm package
+          echo "vsix_path=$(ls *.vsix)" >> "$GITHUB_OUTPUT"
 
       - name: Create release on GitHub
-        id: create_release
-        uses: actions/create-release@v1
+        run: gh release create "$GITHUB_REF_NAME" "$VSIX_PATH" --verify-tag --title "$GITHUB_REF_NAME" --notes ""
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ github.ref }}
-          release_name: ${{ github.ref }}
-          draft: false
-          prerelease: false
-
-      - name: Upload .vsix as release asset to GitHub
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ${{ steps.build_vsix.outputs.vsix_path }}
-          asset_name: ${{ steps.build_vsix.outputs.vsix_path }}
-          asset_content_type: application/zip
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VSIX_PATH: ${{ steps.build_vsix.outputs.vsix_path }}
 
       - name: Publish to VSCode Extension Marketplace
-        run: pnpm vsce publish --packagePath ${{ steps.build_vsix.outputs.vsix_path }}
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: pnpm vsce publish --oidc --packagePath ${{ steps.build_vsix.outputs.vsix_path }}
 
       - name: Publish to Open VSX Registry
-        uses: HaaLeo/publish-vscode-extension@v1
-        id: publishToOpenVSX
-        with:
-          pat: ${{ secrets.OPEN_VSX_TOKEN }}
-          extensionFile: ${{ steps.build_vsix.outputs.vsix_path }}
+        run: pnpm ovsx publish --packagePath ${{ steps.build_vsix.outputs.vsix_path }}
+        env:
+          OVSX_PAT: ${{ secrets.OPEN_VSX_TOKEN }}

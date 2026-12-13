@@ -12,6 +12,7 @@ import {
   string,
 } from 'parsimmon';
 import { CancellationTokenSource, DecorationOptions, Position, Range, window } from 'vscode';
+import { Cursor } from '../../common/motion/cursor';
 import { PositionDiff } from '../../common/motion/position';
 import { configuration } from '../../configuration/configuration';
 import { decoration } from '../../configuration/decoration';
@@ -624,6 +625,11 @@ export class SubstituteCommand extends ExCommand {
     }
 
     if (substitutions > 0 && !this.arguments.flags.printCount) {
+      // Like Vim, undoing a substitution puts the cursor at the start of the last changed line
+      vimState.historyTracker.setUndoCursors([
+        Cursor.atPosition(new Position(Math.max(...substitutionLines.values()), 0)),
+      ]);
+
       // if any substitutions were made, jump to latest one
       const lastLine = Math.max(...substitutionLines.values()) + netNewLines;
       const cursor = new Position(Math.max(0, lastLine), 0);

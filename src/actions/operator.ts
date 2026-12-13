@@ -23,61 +23,66 @@ export abstract class BaseOperator extends BaseAction {
   override createsUndoPoint = true;
 
   public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    if (this.doesRepeatedOperatorApply(vimState, keysPressed)) {
-      return true;
-    }
-    if (!this.modes.includes(vimState.currentMode)) {
-      return false;
-    }
-    if (!BaseAction.CompareKeypressSequence(this.keys, keysPressed)) {
-      return false;
-    }
-    if (this instanceof BaseOperator && vimState.recordedState.operator) {
-      return false;
-    }
-
-    return true;
+    return (
+      this.doesRepeatedOperatorApply(vimState, keysPressed) ||
+      (super.doesActionApply(vimState, keysPressed) &&
+        vimState.recordedState.operator === undefined)
+    );
   }
 
   public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    if (!this.modes.includes(vimState.currentMode)) {
-      return false;
-    }
-    if (!BaseAction.CompareKeypressSequence(this.keys.slice(0, keysPressed.length), keysPressed)) {
-      return false;
-    }
-    if (this instanceof BaseOperator && vimState.recordedState.operator) {
-      return false;
-    }
-
-    return true;
-  }
-
-  public doesRepeatedOperatorApply(vimState: VimState, keysPressed: string[]) {
-    const nonCountActions = vimState.recordedState.actionsRun.filter((x) => x.name !== 'cmd_num');
-    const prevAction = nonCountActions.at(-1);
     return (
-      keysPressed.length === 1 &&
-      prevAction &&
-      this.modes.includes(vimState.currentMode) &&
-      // The previous action is the same as the one we're testing
-      prevAction.constructor === this.constructor &&
-      // The key pressed is the same as the previous action's last key.
-      BaseAction.CompareKeypressSequence(prevAction.keysPressed.slice(-1), keysPressed)
+      super.couldActionApply(vimState, keysPressed) && vimState.recordedState.operator === undefined
     );
   }
 
   /**
-   * Run this operator on a range, returning the new location of the cursor.
+   * Is this the second key of a doubled operator that acts on lines, like the second `d` of `dd`?
    */
-  public abstract run(vimState: VimState, start: Position, stop: Position): Promise<void>;
+  private doesRepeatedOperatorApply(vimState: VimState, keysPressed: string[]): boolean {
+    const nonCountActions = vimState.recordedState.actionsRun.filter((x) => x.name !== 'cmd_num');
+    const prevAction = nonCountActions.at(-1);
+    return (
+      keysPressed.length === 1 &&
+      prevAction !== undefined &&
+      this.modes.includes(vimState.currentMode) &&
+      // The previous action is the same as the one we're testing
+      prevAction.constructor === this.constructor &&
+      // The key pressed is the same as the previous action's last key.
+      BaseAction.CompareKeypressSequence(prevAction.keysPressed.slice(-1), keysPressed) &&
+      this.isEnabled(vimState, keysPressed)
+    );
+  }
 
-  public async runRepeat(vimState: VimState, position: Position, count: number): Promise<void> {
+  /**
+   * Runs this operator on the range from `start` to `stop`, which came from `cursor`. Outside
+   * Visual modes, `cursor` is where the motion left it, not where it was before the operator.
+   *
+   * Returns where the cursor goes. Returning nothing leaves `cursor` as it is, at the motion's
+   * end; operators that change text usually place the cursor with their transformations instead.
+   */
+  public abstract run(
+    vimState: VimState,
+    start: Position,
+    stop: Position,
+    cursor: Cursor,
+  ): Promise<Cursor | void>;
+
+  /**
+   * Runs this operator for a doubled operator like `dd`, on `count` lines from `position`.
+   */
+  public async runRepeat(
+    vimState: VimState,
+    position: Position,
+    count: number,
+    cursor: Cursor,
+  ): Promise<Cursor | void> {
     vimState.currentRegisterMode = RegisterMode.LineWise;
-    await this.run(
+    return this.run(
       vimState,
       position.getLineBegin(),
       position.getDown(Math.max(0, count - 1)).getLineEnd(),
+      cursor,
     );
   }
 
@@ -195,7 +200,7 @@ class DeleteOperatorVisual extends BaseOperator {
     // see special case in DeleteOperator.delete()
     vimState.currentRegisterMode = RegisterMode.LineWise;
 
-    await new DeleteOperator(this.multicursorIndex).run(vimState, start, end);
+    return new DeleteOperator(this.multicursorIndex).run(vimState, start, end);
   }
 }
 
@@ -206,8 +211,17 @@ export class YankOperator extends BaseOperator {
   override name = 'yank_op';
   override createsUndoPoint = false;
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(
+    vimState: VimState,
+    start: Position,
+    end: Position,
+    cursor: Cursor,
+  ): Promise<Cursor> {
     [start, end] = sorted(start, end);
+    // Like Vim, a linewise yank in Normal mode puts the cursor where the motion's range started
+    // (clamped to the line), so save that before the range is widened to whole lines below.
+    // E.g. `yk` keeps the column, and `yip` goes to the start of the paragraph.
+    const linewiseCursor = vimState.document.validatePosition(start).getLeftIfEOL();
     let extendedEnd = new Position(end.line, end.character + 1);
 
     if (vimState.currentRegisterMode === RegisterMode.LineWise) {
@@ -246,15 +260,28 @@ export class YankOperator extends BaseOperator {
 
     Register.put(vimState, text, this.multicursorIndex, true);
 
-    vimState.cursorStopPosition =
+    const stop =
       vimState.currentMode === Mode.Normal && vimState.currentRegisterMode === RegisterMode.LineWise
-        ? start.with({ character: vimState.cursorStopPosition.character })
+        ? linewiseCursor
         : start;
 
     await vimState.setCurrentMode(Mode.Normal);
 
     const numLinesYanked = text.split('\n').length;
     reportLinesYanked(numLinesYanked, vimState);
+
+    return Cursor.atPosition(stop);
+  }
+
+  public override async runRepeat(
+    vimState: VimState,
+    position: Position,
+    count: number,
+    cursor: Cursor,
+  ): Promise<Cursor> {
+    await super.runRepeat(vimState, position, count, cursor);
+    // `yy` doesn't move the cursor
+    return Cursor.atPosition(cursor.stop);
   }
 }
 
@@ -263,7 +290,12 @@ class FilterOperator extends BaseOperator {
   public keys = ['!'];
   public modes = [Mode.Normal, Mode.Visual, Mode.VisualLine, Mode.VisualBlock];
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(
+    vimState: VimState,
+    start: Position,
+    end: Position,
+    cursor: Cursor,
+  ): Promise<Cursor> {
     [start, end] = sorted(start, end);
 
     let commandLineText: string;
@@ -275,19 +307,18 @@ class FilterOperator extends BaseOperator {
       commandLineText = "'<,'>!";
     }
 
-    vimState.cursorStartPosition = start;
-    if (vimState.currentMode === Mode.Normal) {
-      vimState.cursorStopPosition = start;
-    } else {
-      vimState.cursors = [...vimState.cursorsInitialState];
-    }
+    // In Visual modes, keep the selection the operator was pressed on
+    const newCursor =
+      vimState.currentMode === Mode.Normal
+        ? Cursor.atPosition(start)
+        : (vimState.cursorsInitialState[this.multicursorIndex ?? 0]?.clone() ?? cursor);
 
-    const previousMode = vimState.currentMode;
-    await vimState.setCurrentMode(Mode.CommandlineInProgress);
-    // TODO: Change or supplement `setCurrentMode` API so this isn't necessary
-    if (vimState.modeData.mode === Mode.CommandlineInProgress) {
-      vimState.modeData.commandLine = new ExCommandLine(commandLineText, previousMode);
-    }
+    await vimState.setModeData({
+      mode: Mode.CommandlineInProgress,
+      commandLine: new ExCommandLine(commandLineText, vimState.currentMode),
+    });
+
+    return newCursor;
   }
 }
 
@@ -296,10 +327,15 @@ class ShiftYankOperatorVisual extends BaseOperator {
   public keys = ['Y'];
   public modes = [Mode.Visual, Mode.VisualLine, Mode.VisualBlock];
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(
+    vimState: VimState,
+    start: Position,
+    end: Position,
+    cursor: Cursor,
+  ): Promise<Cursor> {
     vimState.currentRegisterMode = RegisterMode.LineWise;
 
-    await new YankOperator(this.multicursorIndex).run(vimState, start, end);
+    return new YankOperator(this.multicursorIndex).run(vimState, start, end, cursor);
   }
 }
 
@@ -309,7 +345,7 @@ class DeleteOperatorXVisual extends BaseOperator {
   public modes = [Mode.Visual, Mode.VisualLine];
 
   public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
-    await new DeleteOperator(this.multicursorIndex).run(vimState, start, end);
+    return new DeleteOperator(this.multicursorIndex).run(vimState, start, end);
   }
 }
 
@@ -319,12 +355,12 @@ class ChangeOperatorSVisual extends BaseOperator {
   public modes = [Mode.Visual, Mode.VisualLine];
 
   // Don't clash with Sneak plugin
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-    return super.doesActionApply(vimState, keysPressed) && !configuration.sneak;
+  protected override isEnabled(): boolean {
+    return !configuration.sneak;
   }
 
   public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
-    await new ChangeOperator(this.multicursorIndex).run(vimState, start, end);
+    return new ChangeOperator(this.multicursorIndex).run(vimState, start, end);
   }
 }
 
@@ -333,20 +369,15 @@ class FormatOperator extends BaseOperator {
   public keys = ['='];
   public modes = [Mode.Normal, Mode.Visual, Mode.VisualLine, Mode.VisualBlock];
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(vimState: VimState, start: Position, end: Position): Promise<Cursor> {
     // = operates on complete lines
     vimState.editor.selection = new vscode.Selection(start.getLineBegin(), end.getLineEnd());
     await vscode.commands.executeCommand('editor.action.formatSelection');
-    let line = vimState.cursorStartPosition.line;
 
-    if (vimState.cursorStartPosition.isAfter(vimState.cursorStopPosition)) {
-      line = vimState.cursorStopPosition.line;
-    }
-
-    const newCursorPosition = TextEditor.getFirstNonWhitespaceCharOnLine(vimState.document, line);
-    vimState.cursorStopPosition = newCursorPosition;
-    vimState.cursorStartPosition = newCursorPosition;
     await vimState.setCurrentMode(Mode.Normal);
+    return Cursor.atPosition(
+      TextEditor.getFirstNonWhitespaceCharOnLine(vimState.document, start.line),
+    );
   }
 }
 
@@ -461,13 +492,13 @@ class IndentOperator extends BaseOperator {
   modes = [Mode.Normal];
   keys = ['>'];
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(vimState: VimState, start: Position, end: Position): Promise<Cursor> {
     vimState.editor.selection = new vscode.Selection(start.getLineBegin(), end.getLineEnd());
 
     await vscode.commands.executeCommand('editor.action.indentLines');
 
     await vimState.setCurrentMode(Mode.Normal);
-    vimState.cursorStopPosition = start.obeyStartOfLine(vimState.document);
+    return Cursor.atPosition(start.obeyStartOfLine(vimState.document));
   }
 }
 
@@ -485,30 +516,37 @@ class IndentOperatorVisualAndVisualLine extends BaseOperator {
   modes = [Mode.Visual, Mode.VisualLine];
   keys = ['>'];
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(
+    vimState: VimState,
+    start: Position,
+    end: Position,
+    cursor: Cursor,
+  ): Promise<Cursor> {
+    // Only this cursor's lines: the command acts on every selection, and this runs once per cursor
+    let selection = new vscode.Selection(start.getLineBegin(), end.getLineEnd());
+
     // Repeating this command with dot should apply the indent to the previous selection
     if (
       vimState.dotCommandStatus === DotCommandStatus.Executing &&
       vimState.dotCommandPreviousVisualSelection
     ) {
-      if (vimState.cursorStartPosition.isAfter(vimState.cursorStopPosition)) {
+      if (cursor.start.isAfter(cursor.stop)) {
         const shiftSelectionByNum =
           vimState.dotCommandPreviousVisualSelection.end.line -
           vimState.dotCommandPreviousVisualSelection.start.line;
 
-        start = vimState.cursorStartPosition;
-        const newEnd = vimState.cursorStartPosition.getDown(shiftSelectionByNum);
-
-        vimState.editor.selection = new vscode.Selection(start, newEnd);
+        start = cursor.start;
+        selection = new vscode.Selection(start, cursor.start.getDown(shiftSelectionByNum));
       }
     }
+    vimState.editor.selection = selection;
 
     for (let i = 0; i < (vimState.recordedState.count || 1); i++) {
       await vscode.commands.executeCommand('editor.action.indentLines');
     }
 
     await vimState.setCurrentMode(Mode.Normal);
-    vimState.cursorStopPosition = start.obeyStartOfLine(vimState.document);
+    return Cursor.atPosition(start.obeyStartOfLine(vimState.document));
   }
 }
 
@@ -517,7 +555,12 @@ class IndentOperatorVisualBlock extends BaseOperator {
   modes = [Mode.VisualBlock];
   keys = ['>'];
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(
+    vimState: VimState,
+    start: Position,
+    end: Position,
+    cursor: Cursor,
+  ): Promise<Cursor> {
     /**
      * Repeating this command with dot should apply the indent to the left edge of the
      * block formed by extending the cursor start position downward by the number of lines
@@ -532,8 +575,8 @@ class IndentOperatorVisualBlock extends BaseOperator {
           vimState.dotCommandPreviousVisualSelection.start.line,
       );
 
-      start = vimState.cursorStartPosition;
-      end = vimState.cursorStartPosition.getDown(shiftSelectionByNum);
+      start = cursor.start;
+      end = cursor.start.getDown(shiftSelectionByNum);
 
       vimState.editor.selection = new vscode.Selection(start, end);
     }
@@ -553,7 +596,7 @@ class IndentOperatorVisualBlock extends BaseOperator {
     }
 
     await vimState.setCurrentMode(Mode.Normal);
-    vimState.cursors = [Cursor.atPosition(start)];
+    return Cursor.atPosition(start);
   }
 }
 @RegisterAction
@@ -561,14 +604,13 @@ class OutdentOperator extends BaseOperator {
   modes = [Mode.Normal];
   keys = ['<'];
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(vimState: VimState, start: Position, end: Position): Promise<Cursor> {
     vimState.editor.selection = new vscode.Selection(start, end.getLineEnd());
 
     await vscode.commands.executeCommand('editor.action.outdentLines');
     await vimState.setCurrentMode(Mode.Normal);
-    vimState.cursorStopPosition = TextEditor.getFirstNonWhitespaceCharOnLine(
-      vimState.document,
-      start.line,
+    return Cursor.atPosition(
+      TextEditor.getFirstNonWhitespaceCharOnLine(vimState.document, start.line),
     );
   }
 }
@@ -581,32 +623,38 @@ class OutdentOperatorVisualAndVisualLine extends BaseOperator {
   modes = [Mode.Visual, Mode.VisualLine];
   keys = ['<'];
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(
+    vimState: VimState,
+    start: Position,
+    end: Position,
+    cursor: Cursor,
+  ): Promise<Cursor> {
+    // Only this cursor's lines: the command acts on every selection, and this runs once per cursor
+    let selection = new vscode.Selection(start.getLineBegin(), end.getLineEnd());
+
     // Repeating this command with dot should apply the indent to the previous selection
     if (
       vimState.dotCommandStatus === DotCommandStatus.Executing &&
       vimState.dotCommandPreviousVisualSelection
     ) {
-      if (vimState.cursorStartPosition.isAfter(vimState.cursorStopPosition)) {
+      if (cursor.start.isAfter(cursor.stop)) {
         const shiftSelectionByNum =
           vimState.dotCommandPreviousVisualSelection.end.line -
           vimState.dotCommandPreviousVisualSelection.start.line;
 
-        start = vimState.cursorStartPosition;
-        const newEnd = vimState.cursorStartPosition.getDown(shiftSelectionByNum);
-
-        vimState.editor.selection = new vscode.Selection(start, newEnd);
+        start = cursor.start;
+        selection = new vscode.Selection(start, cursor.start.getDown(shiftSelectionByNum));
       }
     }
+    vimState.editor.selection = selection;
 
     for (let i = 0; i < (vimState.recordedState.count || 1); i++) {
       await vscode.commands.executeCommand('editor.action.outdentLines');
     }
 
     await vimState.setCurrentMode(Mode.Normal);
-    vimState.cursorStopPosition = TextEditor.getFirstNonWhitespaceCharOnLine(
-      vimState.document,
-      start.line,
+    return Cursor.atPosition(
+      TextEditor.getFirstNonWhitespaceCharOnLine(vimState.document, start.line),
     );
   }
 }
@@ -616,7 +664,12 @@ class OutdentOperatorVisualBlock extends BaseOperator {
   modes = [Mode.VisualBlock];
   keys = ['<'];
 
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
+  public async run(
+    vimState: VimState,
+    start: Position,
+    end: Position,
+    cursor: Cursor,
+  ): Promise<Cursor> {
     /**
      * Repeating this command with dot should apply the outdent to the left edge of the
      * block formed by extending the cursor start position downward by the number of lines
@@ -631,8 +684,8 @@ class OutdentOperatorVisualBlock extends BaseOperator {
           vimState.dotCommandPreviousVisualSelection.start.line,
       );
 
-      start = vimState.cursorStartPosition;
-      end = vimState.cursorStartPosition.getDown(shiftSelectionByNum);
+      start = cursor.start;
+      end = cursor.start.getDown(shiftSelectionByNum);
 
       vimState.editor.selection = new vscode.Selection(start, end);
     }
@@ -664,7 +717,7 @@ class OutdentOperatorVisualBlock extends BaseOperator {
     }
 
     await vimState.setCurrentMode(Mode.Normal);
-    vimState.cursors = [Cursor.atPosition(start)];
+    return Cursor.atPosition(start);
   }
 }
 
@@ -746,7 +799,7 @@ class YankVisualBlockMode extends BaseOperator {
     return false;
   }
 
-  public async run(vimState: VimState, startPos: Position, endPos: Position): Promise<void> {
+  public async run(vimState: VimState, startPos: Position, endPos: Position): Promise<Cursor> {
     const ranges: vscode.Range[] = [];
     const lines: string[] = [];
     for (const { line, start, end } of TextEditor.iterateLinesInBlock(vimState)) {
@@ -767,21 +820,7 @@ class YankVisualBlockMode extends BaseOperator {
     reportLinesYanked(numLinesYanked, vimState);
 
     await vimState.setCurrentMode(Mode.Normal);
-    vimState.cursorStopPosition = startPos;
-  }
-}
-
-@RegisterAction
-class CommentOperator extends BaseOperator {
-  public keys = ['g', 'c'];
-  public modes = [Mode.Normal, Mode.Visual, Mode.VisualLine, Mode.VisualBlock];
-
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
-    vimState.editor.selection = new vscode.Selection(start.getLineBegin(), end.getLineEnd());
-    await vscode.commands.executeCommand('editor.action.commentLine');
-
-    vimState.cursorStopPosition = new Position(start.line, 0);
-    await vimState.setCurrentMode(Mode.Normal);
+    return Cursor.atPosition(startPos);
   }
 }
 
@@ -828,25 +867,6 @@ export class ROT13Operator extends BaseOperator {
         return String.fromCharCode(charCode);
       })
       .join('');
-  }
-}
-
-@RegisterAction
-class CommentBlockOperator extends BaseOperator {
-  public keys = ['g', 'C'];
-  public modes = [Mode.Normal, Mode.Visual, Mode.VisualLine];
-
-  public async run(vimState: VimState, start: Position, end: Position): Promise<void> {
-    if (vimState.currentMode === Mode.Normal) {
-      // If we're in normal mode, we need to construct a selection for the
-      // command to operate on. If we're not, we've already got it.
-      const endPosition = end.getRight();
-      vimState.editor.selection = new vscode.Selection(start, endPosition);
-    }
-    await vscode.commands.executeCommand('editor.action.blockComment');
-
-    vimState.cursorStopPosition = start;
-    await vimState.setCurrentMode(Mode.Normal);
   }
 }
 
@@ -1152,12 +1172,14 @@ class ActionVisualReflowParagraph extends BaseOperator {
     start = start.getLineBegin();
     end = end.getLineEnd();
 
-    let textToReflow = vimState.document.getText(new vscode.Range(start, end));
-    textToReflow = this.reflowParagraph(textToReflow);
+    const lines: string[] = [];
+    for (let line = start.line; line <= end.line; line++) {
+      lines.push(vimState.document.lineAt(line).text);
+    }
 
     vimState.recordedState.transformer.replace(
       new vscode.Range(start, end),
-      textToReflow,
+      this.reflowParagraph(lines.join('\n')),
       // Move cursor to front of line to realign the view
       PositionDiff.exactCharacter({ character: 0 }),
     );

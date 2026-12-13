@@ -11,9 +11,11 @@ import './src/actions/include-plugins';
  */
 
 import './src/configuration/validators/inputMethodSwitcherValidator';
-import './src/configuration/validators/neovimValidator';
 import './src/configuration/validators/remappingValidator';
 import './src/configuration/validators/vimrcValidator';
+// Validators run in registration order. This one waits on an nvim process, so it goes after the
+// remapping validator, which leaves the remap maps empty until it runs.
+import './src/configuration/validators/neovimValidator';
 
 import * as path from 'path';
 import * as vscode from 'vscode';

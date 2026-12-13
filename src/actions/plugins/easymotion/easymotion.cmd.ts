@@ -71,7 +71,8 @@ abstract class BaseEasyMotionCommand extends BaseCommand {
     }
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
+    const position = vimState.cursor.stop;
     // Only execute the action if the configuration is set
     if (configuration.easymotion) {
       // Search all occurences of the character pressed
@@ -159,8 +160,8 @@ export class SearchByCharCommand extends BaseEasyMotionCommand implements EasyMo
     return charCount ? this.searchString.length >= charCount : true;
   }
 
-  public async fire(position: Position, vimState: VimState): Promise<void> {
-    await this.exec(position, vimState);
+  public async fire(vimState: VimState): Promise<void> {
+    await this.exec(vimState);
   }
 
   public resolveMatchPosition(match: Match): Position {
@@ -210,9 +211,9 @@ export class SearchByNCharCommand extends BaseEasyMotionCommand implements EasyM
     return this.searchString.endsWith('\n');
   }
 
-  public async fire(position: Position, vimState: VimState): Promise<void> {
+  public async fire(vimState: VimState): Promise<void> {
     if (this.removeTrailingLineBreak(this.searchString) !== '') {
-      await this.exec(position, vimState);
+      await this.exec(vimState);
     }
   }
 }
@@ -226,7 +227,7 @@ export abstract class EasyMotionCharMoveCommandBase extends BaseCommand {
     this._action = action;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     // Only execute the action if easymotion is enabled
     if (configuration.easymotion) {
       vimState.easyMotion = new EasyMotion();
@@ -316,7 +317,7 @@ class EasyMotionCharInputMode extends BaseCommand {
   modes = [Mode.EasyMotionInputMode];
   keys = ['<character>'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const key = this.keysPressed[0];
     const action = vimState.easyMotion.searchAction;
     action.searchString =
@@ -326,7 +327,7 @@ class EasyMotionCharInputMode extends BaseCommand {
     if (action.shouldFire()) {
       // Skip Easymotion input mode to make sure not to back to it
       await vimState.setCurrentMode(vimState.easyMotion.previousMode);
-      await action.fire(vimState.cursorStopPosition, vimState);
+      await action.fire(vimState);
     }
   }
 }
@@ -336,7 +337,7 @@ class CommandEscEasyMotionCharInputMode extends BaseCommand {
   modes = [Mode.EasyMotionInputMode];
   keys = ['<Esc>'];
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     await vimState.setCurrentMode(Mode.Normal);
   }
 }
@@ -347,7 +348,7 @@ class MoveEasyMotion extends BaseCommand {
   keys = ['<character>'];
   override isJump = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const key = this.keysPressed[0];
     if (key) {
       // "nail" refers to the accumulated depth keys

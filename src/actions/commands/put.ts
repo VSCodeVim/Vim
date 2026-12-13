@@ -34,7 +34,8 @@ abstract class BasePutCommand extends BaseCommand {
 
   protected overwritesRegisterWithSelection = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
+    const position = vimState.cursor.stop;
     const register = await Register.get(vimState.recordedState.registerName, this.multicursorIndex);
     if (register === undefined) {
       StatusBar.displayError(
@@ -68,6 +69,7 @@ abstract class BasePutCommand extends BaseCommand {
       text = this.adjustIndent(
         lineToMatch !== undefined ? vimState.document.lineAt(lineToMatch).text : '',
         text,
+        vimState.editor.options,
       );
     }
 
@@ -164,11 +166,15 @@ abstract class BasePutCommand extends BaseCommand {
     }
   }
 
-  private adjustIndent(lineToMatch: string, text: string): string {
+  private adjustIndent(
+    lineToMatch: string,
+    text: string,
+    editorOptions: vscode.TextEditorOptions,
+  ): string {
     const lines = text.split('\n');
 
     // Adjust indent to current line
-    const tabSize = configuration.tabstop; // TODO: Use `editor.options.tabSize`, I think
+    const tabSize = Number(editorOptions.tabSize);
     const indentationWidth = TextEditor.getIndentationLevel(lineToMatch, tabSize);
     const firstLineIdentationWidth = TextEditor.getIndentationLevel(lines[0], tabSize);
 
@@ -178,8 +184,7 @@ abstract class BasePutCommand extends BaseCommand {
         const newIndentationWidth =
           currentIdentationWidth - firstLineIdentationWidth + indentationWidth;
 
-        // TODO: Use `editor.options.insertSpaces`, I think
-        return TextEditor.setIndentationLevel(line, newIndentationWidth, configuration.expandtab);
+        return TextEditor.setIndentationLevel(line, newIndentationWidth, editorOptions);
       })
       .join('\n');
   }
@@ -224,7 +229,7 @@ abstract class BasePutCommand extends BaseCommand {
             range = new vscode.Range(pos, pos);
           } else {
             range = new vscode.Range(replaceRange.start, replaceRange.end);
-            deletedNewlines = document.getText(range).split('\n').length - 1;
+            deletedNewlines = range.end.line - range.start.line;
           }
         }
 
