@@ -147,6 +147,7 @@ const argParsers: Partial<Record<ExCommandName, ArgParser>> = {
   mark: MarkCommand.argParser,
   marks: MarksCommand.argParser,
   new: FileCommand.argParsers.new,
+  noautocmd: WriteCommand.noautocmdParser,
   nohlsearch: succeed(new NohlCommand()),
   normal: NormalCommand.argParser,
   // eslint-disable-next-line id-denylist
