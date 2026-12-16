@@ -1681,42 +1681,24 @@ class MoveNextSentenceBegin extends BaseMovement {
 class MoveParagraphEnd extends BaseMovement {
   keys = ['}'];
   override isJump = true;
-  iteration = 0;
-  isFirstLineWise = false;
+  private isFirstLineWise = false;
 
   public override async execAction(
     { stop: position }: ReadonlyCursor,
     vimState: VimState,
+    firstIteration: boolean,
+    lastIteration: boolean,
   ): Promise<Position> {
-    const hasOperator = vimState.recordedState.operator;
     const paragraphEnd = getCurrentParagraphEnd(position);
 
-    if (hasOperator) {
+    if (vimState.recordedState.operator) {
       /**
-       * When paired with an `operator` and a `count` this move will be executed
-       * multiple times which could cause issues like https://github.com/VSCodeVim/Vim/issues/4488
-       * because subsequent runs will receive back whatever position we return
-       * (See comment in `BaseMotion.execActionWithCount()`).
-       *
-       * We keep track of the iteration we are in, this way we can
-       * return the correct position when on the last iteration, and we don't
-       * accidentally set the `registerMode` incorrectly.
+       * With a count, later iterations start wherever the previous one stopped (see #4488), so
+       * whether the operator is linewise depends on where the first iteration started.
        */
-      this.iteration++;
-
-      const isLineWise = position.isLineBeginning() && vimState.currentMode === Mode.Normal;
-
-      // TODO: `execAction` receives `firstIteration` and `lastIteration` - don't reinvent the wheel
-      const isLastIteration = vimState.recordedState.count
-        ? vimState.recordedState.count === this.iteration
-        : true;
-
-      /**
-       * `position` may not represent the position of the cursor from which the command was initiated.
-       * In the case that we will be repeating this move more than once
-       * we want to respect whether the starting position was at the beginning of line or not.
-       */
-      this.isFirstLineWise = this.iteration === 1 ? isLineWise : this.isFirstLineWise;
+      if (firstIteration) {
+        this.isFirstLineWise = position.isLineBeginning() && vimState.currentMode === Mode.Normal;
+      }
 
       vimState.currentRegisterMode = this.isFirstLineWise ? RegisterMode.LineWise : undefined;
 
@@ -1725,7 +1707,7 @@ class MoveParagraphEnd extends BaseMovement {
        * current paragraph, we want the position just before that one to
        * accurately emulate Vim's behaviour, unless we are at EOF.
        */
-      return isLastIteration && !paragraphEnd.isAtDocumentEnd(vimState.document)
+      return lastIteration && !paragraphEnd.isAtDocumentEnd(vimState.document)
         ? paragraphEnd.getLeftThroughLineBreaks(true)
         : paragraphEnd;
     }
