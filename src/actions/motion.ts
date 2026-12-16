@@ -22,7 +22,14 @@ import { RegisterMode } from './../register/register';
 import { VimState } from './../state/vimState';
 import { CursorMoveByUnit, CursorMovePosition, TextEditor } from './../textEditor';
 import { RegisterAction } from './base';
-import { BaseMovement, failedMovement, IMovement, isIMovement, SelectionType } from './baseMotion';
+import {
+  BaseMovement,
+  CountedMovement,
+  failedMovement,
+  IMovement,
+  isIMovement,
+  SelectionType,
+} from './baseMotion';
 import { PythonDocument } from './languages/python/motion';
 import { ChangeOperator, DeleteOperator, YankOperator } from './operator';
 import { SneakBackward, SneakForward } from './plugins/sneak';
@@ -756,7 +763,7 @@ export class MoveRight extends BaseMovement {
 }
 
 @RegisterAction
-class MoveDownNonBlank extends BaseMovement {
+class MoveDownNonBlank extends CountedMovement {
   keys = [['+'], ['\n'], ['<C-m>']];
 
   public override async execActionWithCount(
@@ -773,7 +780,7 @@ class MoveDownNonBlank extends BaseMovement {
 }
 
 @RegisterAction
-class MoveUpNonBlank extends BaseMovement {
+class MoveUpNonBlank extends CountedMovement {
   keys = ['-'];
 
   public override async execActionWithCount(
@@ -790,7 +797,7 @@ class MoveUpNonBlank extends BaseMovement {
 }
 
 @RegisterAction
-class MoveDownUnderscore extends BaseMovement {
+class MoveDownUnderscore extends CountedMovement {
   keys = ['_'];
 
   public override async execActionWithCount(
@@ -807,7 +814,7 @@ class MoveDownUnderscore extends BaseMovement {
 }
 
 @RegisterAction
-class MoveToColumn extends BaseMovement {
+class MoveToColumn extends CountedMovement {
   keys = ['|'];
 
   public override async execActionWithCount(
@@ -852,7 +859,7 @@ function findHelper(
 }
 
 @RegisterAction
-class MoveFindForward extends BaseMovement {
+class MoveFindForward extends CountedMovement {
   keys = ['f', '<character>'];
 
   public override async execActionWithCount(
@@ -892,7 +899,7 @@ class MoveFindForward extends BaseMovement {
 }
 
 @RegisterAction
-class MoveFindBackward extends BaseMovement {
+class MoveFindBackward extends CountedMovement {
   keys = ['F', '<character>'];
 
   public override async execActionWithCount(
@@ -935,7 +942,7 @@ function tilHelper(
 }
 
 @RegisterAction
-class MoveTilForward extends BaseMovement {
+class MoveTilForward extends CountedMovement {
   keys = ['t', '<character>'];
 
   public override async execActionWithCount(
@@ -969,7 +976,7 @@ class MoveTilForward extends BaseMovement {
 }
 
 @RegisterAction
-class MoveTilBackward extends BaseMovement {
+class MoveTilBackward extends CountedMovement {
   keys = ['T', '<character>'];
 
   public override async execActionWithCount(
@@ -999,7 +1006,7 @@ class MoveTilBackward extends BaseMovement {
 }
 
 @RegisterAction
-class MoveRepeat extends BaseMovement {
+class MoveRepeat extends CountedMovement {
   keys = [';'];
 
   public override async execActionWithCount(
@@ -1016,7 +1023,7 @@ class MoveRepeat extends BaseMovement {
 }
 
 @RegisterAction
-class MoveRepeatReversed extends BaseMovement {
+class MoveRepeatReversed extends CountedMovement {
   keys = [','];
 
   public override async execActionWithCount(
@@ -1041,7 +1048,7 @@ class MoveRepeatReversed extends BaseMovement {
 }
 
 @RegisterAction
-export class MoveLineEnd extends BaseMovement {
+export class MoveLineEnd extends CountedMovement {
   keys = [['$'], ['<End>'], ['<D-right>']];
 
   public override async execActionWithCount(
@@ -1290,7 +1297,7 @@ class MoveScreenToLeftHalf extends MoveByScreenLine {
 }
 
 @RegisterAction
-class MoveToLineFromViewPortTop extends BaseMovement {
+class MoveToLineFromViewPortTop extends CountedMovement {
   keys = ['H'];
   override isJump = true;
 
@@ -1322,7 +1329,7 @@ class MoveToLineFromViewPortTop extends BaseMovement {
 }
 
 @RegisterAction
-class MoveToLineFromViewPortBottom extends BaseMovement {
+class MoveToLineFromViewPortBottom extends CountedMovement {
   keys = ['L'];
   override isJump = true;
 
@@ -1376,7 +1383,7 @@ class MoveNonBlank extends BaseMovement {
 }
 
 @RegisterAction
-class MoveNonBlankFirst extends BaseMovement {
+class MoveNonBlankFirst extends CountedMovement {
   keys = [['g', 'g'], ['<C-Home>']];
   override isJump = true;
 
@@ -1397,7 +1404,7 @@ class MoveNonBlankFirst extends BaseMovement {
 }
 
 @RegisterAction
-class MoveNonBlankLast extends BaseMovement {
+class MoveNonBlankLast extends CountedMovement {
   keys = ['G'];
   override isJump = true;
 
@@ -1428,7 +1435,7 @@ class MoveNonBlankLast extends BaseMovement {
 }
 
 @RegisterAction
-class EndOfSpecificLine extends BaseMovement {
+class EndOfSpecificLine extends CountedMovement {
   keys = ['<C-End>'];
 
   public override async execActionWithCount(
@@ -1643,7 +1650,7 @@ class MovePreviousSentenceBegin extends BaseMovement {
 }
 
 @RegisterAction
-class GoToOffset extends BaseMovement {
+class GoToOffset extends CountedMovement {
   keys = ['g', 'o'];
   override isJump = true;
 

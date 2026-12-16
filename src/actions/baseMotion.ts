@@ -81,14 +81,12 @@ export abstract class BaseMovement extends BaseAction {
    * Note: If returning an IMovement, make sure that repeated actions on a
    * visual selection work. For example, V}}
    */
-  public async execAction(
-    { stop: position }: ReadonlyCursor,
+  public abstract execAction(
+    cursor: ReadonlyCursor,
     vimState: VimState,
     firstIteration: boolean,
     lastIteration: boolean,
-  ): Promise<Position | IMovement> {
-    throw new Error('Not implemented!');
-  }
+  ): Promise<Position | IMovement>;
 
   /**
    * Run the movement in an operator context a single time.
@@ -168,4 +166,25 @@ export abstract class BaseMovement extends BaseAction {
     }
     return cursor;
   }
+}
+
+/**
+ * A movement that handles its count itself, all at once, instead of being run once per count.
+ */
+export abstract class CountedMovement extends BaseMovement {
+  /**
+   * Run the movement once, as if no count were given.
+   */
+  public override async execAction(
+    cursor: ReadonlyCursor,
+    vimState: VimState,
+  ): Promise<Position | IMovement> {
+    return this.execActionWithCount(cursor, vimState, 1);
+  }
+
+  public abstract override execActionWithCount(
+    cursor: ReadonlyCursor,
+    vimState: VimState,
+    count: number,
+  ): Promise<Position | IMovement>;
 }
