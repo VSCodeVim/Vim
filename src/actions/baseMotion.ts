@@ -35,6 +35,20 @@ export interface IMovement {
   removed?: boolean;
 }
 
+/**
+ * Which run of a counted movement this is: `3w` runs `w` three times, the first of them first and
+ * the third last.
+ */
+export interface Iteration {
+  readonly first: boolean;
+  readonly last: boolean;
+}
+
+/**
+ * The iteration of a movement run once, which is both its first and its last.
+ */
+export const singleIteration: Iteration = { first: true, last: true };
+
 export function failedMovement(cursor: ReadonlyCursor): IMovement {
   return {
     start: cursor.start,
@@ -80,12 +94,13 @@ export abstract class BaseMovement extends BaseAction {
    * Generally returns a new Position. If necessary, it can return an IMovement instead.
    * Note: If returning an IMovement, make sure that repeated actions on a
    * visual selection work. For example, V}}
+   *
+   * `iteration` says which of the count's runs this is; it's omitted for a movement run once.
    */
   public abstract execAction(
     cursor: ReadonlyCursor,
     vimState: VimState,
-    firstIteration: boolean,
-    lastIteration: boolean,
+    iteration?: Iteration,
   ): Promise<Position | IMovement>;
 
   /**
@@ -96,10 +111,9 @@ export abstract class BaseMovement extends BaseAction {
   protected async execActionForOperator(
     cursor: ReadonlyCursor,
     vimState: VimState,
-    firstIteration: boolean,
-    lastIteration: boolean,
+    iteration?: Iteration,
   ): Promise<Position | IMovement> {
-    return this.execAction(cursor, vimState, firstIteration, lastIteration);
+    return this.execAction(cursor, vimState, iteration);
   }
 
   /**
@@ -119,12 +133,11 @@ export abstract class BaseMovement extends BaseAction {
     count = clamp(count, 1, 99999);
 
     for (let i = 0; i < count; i++) {
-      const firstIteration = i === 0;
-      const lastIteration = i === count - 1;
+      const iteration: Iteration = { first: i === 0, last: i === count - 1 };
       result =
-        vimState.recordedState.operator && lastIteration
-          ? await this.execActionForOperator(cursor, vimState, firstIteration, lastIteration)
-          : await this.execAction(cursor, vimState, firstIteration, lastIteration);
+        vimState.recordedState.operator && iteration.last
+          ? await this.execActionForOperator(cursor, vimState, iteration)
+          : await this.execAction(cursor, vimState, iteration);
 
       if (result instanceof Position) {
         /**
@@ -137,11 +150,11 @@ export abstract class BaseMovement extends BaseAction {
           return prevResult;
         }
 
-        if (firstIteration) {
+        if (iteration.first) {
           firstMovementStart = result.start;
         }
 
-        cursor = this.adjustCursor(cursor, result, lastIteration);
+        cursor = this.adjustCursor(cursor, result, iteration.last);
       }
       prevResult = result;
     }

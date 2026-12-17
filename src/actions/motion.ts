@@ -28,7 +28,9 @@ import {
   failedMovement,
   IMovement,
   isIMovement,
+  Iteration,
   SelectionType,
+  singleIteration,
 } from './baseMotion';
 import { PythonDocument } from './languages/python/motion';
 import { ChangeOperator, DeleteOperator, YankOperator } from './operator';
@@ -1458,11 +1460,10 @@ export class MoveWordBegin extends BaseMovement {
   public override async execAction(
     { stop: position }: ReadonlyCursor,
     vimState: VimState,
-    firstIteration: boolean,
-    lastIteration: boolean,
+    { last }: Iteration = singleIteration,
   ): Promise<Position> {
     if (
-      lastIteration &&
+      last &&
       !configuration.changeWordIncludesWhitespace &&
       vimState.recordedState.operator instanceof ChangeOperator
     ) {
@@ -1494,11 +1495,10 @@ export class MoveWordBegin extends BaseMovement {
   public override async execActionForOperator(
     cursor: ReadonlyCursor,
     vimState: VimState,
-    firstIteration: boolean,
-    lastIteration: boolean,
+    iteration?: Iteration,
   ): Promise<Position> {
     const position = cursor.stop;
-    const result = await this.execAction(cursor, vimState, firstIteration, lastIteration);
+    const result = await this.execAction(cursor, vimState, iteration);
 
     /*
     From the Vim documentation:
@@ -1686,8 +1686,7 @@ class MoveParagraphEnd extends BaseMovement {
   public override async execAction(
     { stop: position }: ReadonlyCursor,
     vimState: VimState,
-    firstIteration: boolean,
-    lastIteration: boolean,
+    { first, last }: Iteration = singleIteration,
   ): Promise<Position> {
     const paragraphEnd = getCurrentParagraphEnd(position);
 
@@ -1696,7 +1695,7 @@ class MoveParagraphEnd extends BaseMovement {
        * With a count, later iterations start wherever the previous one stopped (see #4488), so
        * whether the operator is linewise depends on where the first iteration started.
        */
-      if (firstIteration) {
+      if (first) {
         this.isFirstLineWise = position.isLineBeginning() && vimState.currentMode === Mode.Normal;
       }
 
@@ -1707,7 +1706,7 @@ class MoveParagraphEnd extends BaseMovement {
        * current paragraph, we want the position just before that one to
        * accurately emulate Vim's behaviour, unless we are at EOF.
        */
-      return lastIteration && !paragraphEnd.isAtDocumentEnd(vimState.document)
+      return last && !paragraphEnd.isAtDocumentEnd(vimState.document)
         ? paragraphEnd.getLeftThroughLineBreaks(true)
         : paragraphEnd;
     }
@@ -1908,8 +1907,7 @@ export abstract class MoveInsideCharacter extends ExpandingSelection {
   public override async execAction(
     cursor: ReadonlyCursor,
     vimState: VimState,
-    firstIteration: boolean,
-    lastIteration: boolean,
+    { first, last }: Iteration = singleIteration,
   ): Promise<IMovement> {
     const closingChar = PairMatcher.pairings[this.charToMatch].match;
     const [selStart, selEnd] = sorted(cursor.start, cursor.stop);
@@ -1949,7 +1947,7 @@ export abstract class MoveInsideCharacter extends ExpandingSelection {
 
     if (
       !this.includeSurrounding &&
-      (isVisualMode(vimState.currentMode) || !firstIteration) &&
+      (isVisualMode(vimState.currentMode) || !first) &&
       selStart.getLeftThroughLineBreaks(false).isBeforeOrEqual(openPos) &&
       selEnd.getRightThroughLineBreaks(false).isAfterOrEqual(closePos)
     ) {
@@ -1981,7 +1979,7 @@ export abstract class MoveInsideCharacter extends ExpandingSelection {
       }
     }
 
-    if (lastIteration && !isVisualMode(vimState.currentMode) && selStart.isBefore(openPos)) {
+    if (last && !isVisualMode(vimState.currentMode) && selStart.isBefore(openPos)) {
       vimState.recordedState.operatorPositionDiff = openPos.subtract(selStart);
     }
 
@@ -2036,8 +2034,7 @@ export abstract class MoveCurlyBrace extends MoveInsideCharacter {
   public override async execAction(
     cursor: ReadonlyCursor,
     vimState: VimState,
-    firstIteration: boolean,
-    lastIteration: boolean,
+    iteration?: Iteration,
   ): Promise<IMovement> {
     const position = cursor.stop;
     // curly braces has a special treatment. In case the cursor is before an opening curly brace,
@@ -2055,12 +2052,7 @@ export abstract class MoveCurlyBrace extends MoveInsideCharacter {
         position.line,
         position.character + openCurlyBraceIndexFromCursor,
       );
-      const movement = await super.execAction(
-        Cursor.atPosition(curlyPos),
-        vimState,
-        firstIteration,
-        lastIteration,
-      );
+      const movement = await super.execAction(Cursor.atPosition(curlyPos), vimState, iteration);
       if (movement.failed) {
         return movement;
       }
@@ -2077,7 +2069,7 @@ export abstract class MoveCurlyBrace extends MoveInsideCharacter {
 
       return movement;
     } else {
-      return super.execAction(cursor, vimState, firstIteration, lastIteration);
+      return super.execAction(cursor, vimState, iteration);
     }
   }
 }
