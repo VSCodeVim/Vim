@@ -147,15 +147,24 @@ class CommandEsc extends BaseCommand {
         // If there's nothing to do on the vim side, we might as well call some
         // of vscode's default "close notification" actions. I think we should
         // just add to this list as needed.
-        await Promise.allSettled([
-          vscode.commands.executeCommand('closeReferenceSearchEditor'),
-          vscode.commands.executeCommand('closeMarkersNavigation'),
+        const closeCommands = [
+          'closeReferenceSearchEditor',
+          'closeMarkersNavigation',
           // TODO: closeDirtyDiff was renamed to closeQuickDiff in VS Code 1.97
           // (microsoft/vscode#235601); drop it once engines.vscode is >= 1.97.
-          vscode.commands.executeCommand('closeDirtyDiff'),
-          vscode.commands.executeCommand('closeQuickDiff'),
-          vscode.commands.executeCommand('editor.action.inlineSuggest.hide'),
-        ]);
+          'closeDirtyDiff',
+          'closeQuickDiff',
+          'editor.action.inlineSuggest.hide',
+        ];
+        // Only execute commands that are actually registered: executing an
+        // unregistered command makes VS Code try to activate an extension that
+        // might register it, which can block for up to 30 seconds (#10126).
+        const registeredCommands = await vscode.commands.getCommands();
+        await Promise.allSettled(
+          closeCommands
+            .filter((command) => registeredCommands.includes(command))
+            .map((command) => vscode.commands.executeCommand(command)),
+        );
       }
     } else {
       if (vimState.currentMode === Mode.EasyMotionMode) {
