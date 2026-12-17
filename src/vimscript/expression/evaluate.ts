@@ -387,6 +387,9 @@ export class EvaluationContext {
       case 'variable':
         return this.evaluateVariable(expression);
       case 'register':
+        if (!Register.isValidRegister(expression.name)) {
+          return str('');
+        }
         const reg = Register.getSync(expression.name);
         if (reg === undefined || reg.text instanceof RecordedState) {
           return str(''); // TODO: Handle RecordedState?
