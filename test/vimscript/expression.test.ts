@@ -49,33 +49,33 @@ function exprTest(
   asserts: { expr?: Expression } & ({ value?: Value; display?: string } | { error: VimError }),
 ) {
   test(input, () => {
-    try {
+    if ('error' in asserts) {
+      // The error may come from parsing (e.g. a malformed literal) or from evaluating
+      assert.throws(
+        () => {
+          const expression = expressionParser.tryParse(input);
+          if (asserts.expr) {
+            assert.deepStrictEqual(expression, asserts.expr);
+          }
+          new EvaluationContext(undefined).evaluate(expression);
+        },
+        (e: unknown) => {
+          assert.deepStrictEqual(e, asserts.error);
+          return true;
+        },
+      );
+    } else {
       const expression = expressionParser.tryParse(input);
       if (asserts.expr) {
         assert.deepStrictEqual(expression, asserts.expr);
       }
-      if ('error' in asserts) {
+      if (asserts.value !== undefined) {
         const ctx = new EvaluationContext(undefined);
-        ctx.evaluate(expression);
-      } else {
-        if (asserts.value !== undefined) {
-          const ctx = new EvaluationContext(undefined);
-          assert.deepStrictEqual(removeIds(ctx.evaluate(expression)), removeIds(asserts.value));
-        }
-        if (asserts.display !== undefined) {
-          const ctx = new EvaluationContext(undefined);
-          assert.deepStrictEqual(displayValue(ctx.evaluate(expression)), asserts.display);
-        }
+        assert.deepStrictEqual(removeIds(ctx.evaluate(expression)), removeIds(asserts.value));
       }
-    } catch (e: unknown) {
-      if (e instanceof VimError) {
-        if ('error' in asserts) {
-          assert.deepStrictEqual(e, asserts.error);
-        } else {
-          throw e;
-        }
-      } else {
-        throw e;
+      if (asserts.display !== undefined) {
+        const ctx = new EvaluationContext(undefined);
+        assert.deepStrictEqual(displayValue(ctx.evaluate(expression)), asserts.display);
       }
     }
   });
