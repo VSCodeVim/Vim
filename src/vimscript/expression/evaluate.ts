@@ -26,7 +26,7 @@ import {
   toExpr,
   variable,
 } from './build';
-import { displayValue } from './displayValue';
+import { displayValue, stringify } from './displayValue';
 import { expressionParser, floatParser, numberParser } from './parser';
 import {
   BinaryOp,
@@ -1069,7 +1069,11 @@ export class EvaluationContext {
       }
       case 'eval': {
         const [expr] = getArgs(1, 1, [toString]);
-        return this.evaluate(expressionParser.tryParse(expr));
+        const parsed = optWhitespace.then(expressionParser).skip(optWhitespace).parse(expr);
+        if (!parsed.status) {
+          throw VimError.InvalidExpression(expr);
+        }
+        return this.evaluate(parsed.value);
       }
       // TODO: exists()
       case 'exp': {
@@ -1663,7 +1667,7 @@ export class EvaluationContext {
       }
       case 'string': {
         const [x] = getArgs(1);
-        return str(displayValue(x));
+        return str(stringify(x));
       }
       case 'strlen': {
         const [s] = getArgs(1, 1, [toString]);

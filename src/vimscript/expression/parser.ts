@@ -71,21 +71,8 @@ const decimalOrOctalNumberParser: Parser<NumberValue> = regexp(/\d+/).map((x) =>
   return int(Number.parseInt(x, base));
 });
 
-export const floatParser: Parser<FloatValue> = seq(
-  regexp(/\d+\.\d+/).map((x) => Number.parseFloat(x)),
-  alt(string('e'), string('E'))
-    .then(
-      seq(alt(string('+'), string('-')).fallback(undefined), regexp(/\d+/)).map(([sign, _num]) => {
-        const num = Number.parseInt(_num, 10);
-        if (sign === '-') {
-          return -num;
-        }
-        return num;
-      }),
-    )
-    .fallback(0),
-)
-  .map(([num, exp]) => float(num * Math.pow(10, exp)))
+export const floatParser: Parser<FloatValue> = regexp(/\d+\.\d+(?:[eE][+-]?\d+)?/)
+  .map((x) => float(Number.parseFloat(x)))
   .desc('a float');
 
 export const numberParser: Parser<NumberValue> = seq(
