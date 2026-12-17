@@ -12,7 +12,7 @@ export function stringify(value: Value): string {
 }
 
 /**
- * Formats a Float as Vim does: fixed-point with up to 6 decimals when 0.001 <= |x| < 1e7, otherwise
+ * Formats a Float: fixed-point with up to 6 decimals when 0.001 <= |x| < 1e7, otherwise
  * an exponent with up to 6 decimals, always keeping one digit after the point
  */
 function displayFloat(x: number): string {

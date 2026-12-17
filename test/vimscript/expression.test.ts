@@ -130,6 +130,10 @@ suite('Vimscript expressions', () => {
       exprTest('"\\n"', { expr: str('\n') });
       exprTest('"\\t"', { expr: str('\t') });
       exprTest('"hello world"', { expr: str('hello world') });
+      exprTest('"abc', { error: VimError.MissingDoubleQuote('"abc') });
+      exprTest('"\\', { error: VimError.MissingDoubleQuote('"\\') });
+      exprTest('"a\\"', { error: VimError.MissingDoubleQuote('"a\\"') });
+      exprTest('[1, "a', { error: VimError.MissingDoubleQuote('"a') });
     });
 
     suite('Literal strings', () => {
@@ -138,6 +142,8 @@ suite('Vimscript expressions', () => {
       exprTest("'one two three'", { expr: str('one two three') });
       exprTest("'one ''two'' three'", { expr: str("one 'two' three") });
       exprTest("'one\\ntwo\\tthree'", { expr: str('one\\ntwo\\tthree') });
+      exprTest("'abc", { error: VimError.MissingSingleQuote("'abc") });
+      exprTest("'it''s", { error: VimError.MissingSingleQuote("'it''s") });
     });
 
     suite('Blobs', () => {
@@ -1286,6 +1292,7 @@ suite('Vimscript expressions', () => {
       exprTest("eval(' 1 + 2 ')", { value: int(3) });
       exprTest("eval('')", { error: VimError.InvalidExpression('') });
       exprTest("eval('1 +')", { error: VimError.InvalidExpression('1 +') });
+      exprTest('eval("@\'")', { value: str('') }); // Not a register
     });
 
     suite('exp/log/log10/pow', () => {

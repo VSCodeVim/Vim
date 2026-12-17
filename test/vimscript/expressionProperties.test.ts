@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import * as fc from 'fast-check';
 
-import { VimError } from '../../src/error';
+import { ErrorCode, VimError } from '../../src/error';
 import {
   blob,
   dictionary,
@@ -91,21 +91,59 @@ function throwsOnlyVimErrors(f: () => unknown): void {
 }
 
 suite('Vimscript expression properties', () => {
-  test('parser never throws on arbitrary input', async () => {
+  test('parser throws only the errors Vim gives while parsing', async () => {
+    const parseErrors = [
+      ErrorCode.MissingDoubleQuote,
+      ErrorCode.MissingSingleQuote,
+      ErrorCode.BlobLiteralShouldHaveAnEvenNumberOfHexCharacters,
+    ];
     await fc.assert(
       fc.property(fc.string({ maxLength: 30 }), (input) => {
-        expressionParser.parse(input);
+        try {
+          expressionParser.parse(input);
+        } catch (e) {
+          if (!(e instanceof VimError && parseErrors.includes(e.code))) {
+            throw e;
+          }
+        }
       }),
+      { examples: [['"\\'], ["'a"], ['0z1']] },
+    );
+  });
+
+  test('an unclosed string throws E114 or E115 with the rest of the input', async () => {
+    await fc.assert(
+      fc.property(
+        fc.constantFrom('"', "'"),
+        fc.constantFrom('', '1 + ', '[1, ', '#{a: '),
+        fc.string({ maxLength: 20 }),
+        (quote, prefix, body) => {
+          fc.pre(!body.includes(quote));
+          const text = quote + body;
+          const expected =
+            quote === '"' ? VimError.MissingDoubleQuote(text) : VimError.MissingSingleQuote(text);
+          assert.throws(
+            () => expressionParser.parse(prefix + text),
+            (e: unknown) => {
+              assert.deepStrictEqual(e, expected);
+              return true;
+            },
+          );
+        },
+      ),
+      { examples: [['"', '', '\\']] },
     );
   });
 
   test('parse then evaluate throws only VimErrors', async () => {
     await fc.assert(
       fc.property(exprString, (input) => {
-        const result = expressionParser.parse(input);
-        if (result.status) {
-          throwsOnlyVimErrors(() => evaluate(result.value));
-        }
+        throwsOnlyVimErrors(() => {
+          const result = expressionParser.parse(input);
+          if (result.status) {
+            evaluate(result.value);
+          }
+        });
       }),
     );
   });
