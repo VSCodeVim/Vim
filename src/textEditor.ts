@@ -227,7 +227,7 @@ export class TextEditor {
       ? [bottomRight.line, topLeft.line]
       : [topLeft.line, bottomRight.line];
 
-    const runToLineEnd = vimState.desiredColumn === Number.POSITIVE_INFINITY;
+    const runToLineEnd = cursor.desiredColumn === Number.POSITIVE_INFINITY;
 
     for (
       let lineIndex = itrStart;

@@ -47,17 +47,6 @@ interface INVim {
  * Each ModeHandler holds a VimState, so there is one for each open editor.
  */
 export class VimState implements vscode.Disposable {
-  /**
-   * The column the cursor wants to be at, or Number.POSITIVE_INFINITY if it should always
-   * be the rightmost column.
-   *
-   * Example: If you go to the end of a 20 character column, this value
-   * will be 20, even if you press j and the next column is only 5 characters.
-   * This is because if the third column is 25 characters, the cursor will go
-   * back to the 20th column.
-   */
-  public desiredColumn = 0;
-
   public historyTracker: HistoryTracker;
 
   public easyMotion: IEasyMotion;

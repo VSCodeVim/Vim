@@ -41,6 +41,46 @@ suite('Cursors', () => {
     assert.ok(cursors.primary.equals(Cursor.atPosition(new Position(0, 1))));
   });
 
+  test('setFromSelections keeps the desired column of a cursor that stays put', () => {
+    const cursors = newCursors();
+    const cursor = Cursor.atPosition(new Position(0, 1));
+    cursor.desiredColumn = Number.POSITIVE_INFINITY;
+    cursors.set([cursor]);
+
+    cursors.setFromSelections([
+      new vscode.Selection(new Position(0, 1), new Position(0, 1)),
+      new vscode.Selection(new Position(1, 1), new Position(1, 1)),
+    ]);
+
+    assert.strictEqual(cursors.length, 2);
+    assert.strictEqual(cursors.all[0].desiredColumn, Number.POSITIVE_INFINITY);
+    assert.strictEqual(cursors.all[1].desiredColumn, 1);
+  });
+
+  test('setFromSelections matches a backward selection by where the cursor starts', () => {
+    const cursors = newCursors();
+    // A backward selection from (1, 2) to (0, 0) is a cursor from (1, 1) to (0, 0)
+    const cursor = new Cursor(new Position(1, 1), new Position(0, 0));
+    cursor.desiredColumn = Number.POSITIVE_INFINITY;
+    cursors.set([cursor]);
+
+    cursors.setFromSelections([new vscode.Selection(new Position(1, 2), new Position(0, 0))]);
+
+    assert.ok(cursors.primary.equals(cursor));
+    assert.strictEqual(cursors.primary.desiredColumn, Number.POSITIVE_INFINITY);
+  });
+
+  test('setFromSelections resets the desired column of a cursor that moved', () => {
+    const cursors = newCursors();
+    const cursor = Cursor.atPosition(new Position(0, 1));
+    cursor.desiredColumn = Number.POSITIVE_INFINITY;
+    cursors.set([cursor]);
+
+    cursors.setFromSelections([new vscode.Selection(new Position(0, 0), new Position(0, 0))]);
+
+    assert.strictEqual(cursors.primary.desiredColumn, 0);
+  });
+
   test("snapshot doesn't follow the cursors as they move", () => {
     const cursors = newCursors();
     cursors.set([Cursor.atPosition(new Position(0, 0))]);

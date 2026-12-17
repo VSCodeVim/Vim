@@ -34,11 +34,11 @@ abstract class CommandEditorScroll extends BaseCommand {
     if (this.to === 'up' && scrolloff > linesAboveCursor) {
       vimState.cursorStopPosition = vimState.cursorStopPosition
         .getUp(scrolloff - linesAboveCursor)
-        .withColumn(vimState.desiredColumn);
+        .withColumn(vimState.cursor.desiredColumn);
     } else if (this.to === 'down' && scrolloff > linesBelowCursor) {
       vimState.cursorStopPosition = vimState.cursorStopPosition
         .getDown(scrolloff - linesBelowCursor)
-        .withColumn(vimState.desiredColumn);
+        .withColumn(vimState.cursor.desiredColumn);
     }
 
     vimState.postponedCodeViewChanges.push({
@@ -135,7 +135,7 @@ abstract class CommandScrollAndMoveCursor extends BaseCommand {
     );
     vimState.cursorStopPosition = new Position(
       newPositionLine,
-      vimState.desiredColumn,
+      vimState.cursor.desiredColumn,
     ).obeyStartOfLine(vimState.document);
   }
 }

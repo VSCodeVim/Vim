@@ -1,6 +1,8 @@
+import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { Mode } from '../src/mode/mode';
 import { ModeHandlerMap } from '../src/mode/modeHandlerMap';
+import { taskQueue } from '../src/taskQueue';
 import { newTest, newTestSkip } from './testSimplifier';
 import { assertEqualLines, setupWorkspace } from './testUtils';
 
@@ -44,6 +46,57 @@ suite('Multicursor', () => {
         });
       });
     }
+
+    newTest({
+      title: 'jj keeps each cursor in its own column through a shorter line',
+      start: ['abcdef|gh', 'x', 'abcdefgh', 'abc|defgh', 'x', 'abcdefgh'],
+      keysPressed: 'jj',
+      end: ['abcdefgh', 'x', 'abcdef|gh', 'abcdefgh', 'x', 'abc|defgh'],
+    });
+
+    newTest({
+      title: 'kk keeps each cursor in its own column through a shorter line',
+      start: ['abcdefgh', 'x', 'abcdef|gh', 'abcdefgh', 'x', 'abc|defgh'],
+      keysPressed: 'kk',
+      end: ['abcdef|gh', 'x', 'abcdefgh', 'abc|defgh', 'x', 'abcdefgh'],
+    });
+
+    test('A cursor added outside of VSCodeVim leaves the desired column of the others', async () => {
+      const editor = vscode.window.activeTextEditor!;
+      await editor.edit((builder) =>
+        builder.insert(new vscode.Position(0, 0), 'abc\nabcd\nabcdefgh\nabcdefghij'),
+      );
+      editor.selections = [new vscode.Selection(0, 0, 0, 0)];
+      ModeHandlerMap.clear();
+      const [modeHandler] = await ModeHandlerMap.getOrCreate(editor);
+      await modeHandler.handleMultipleKeyEvents(['$']);
+
+      // Like VS Code's own Ctrl+Alt+Down, which doesn't go through VSCodeVim
+      editor.selections = [new vscode.Selection(0, 2, 0, 2), new vscode.Selection(1, 2, 1, 2)];
+      await modeHandler.handleSelectionChange({
+        textEditor: editor,
+        selections: editor.selections,
+        kind: vscode.TextEditorSelectionChangeKind.Keyboard,
+      });
+      // Let any selection change VSCodeVim queued for itself run first
+      await new Promise<void>((resolve) => taskQueue.enqueueTask(async () => resolve()));
+
+      await modeHandler.handleMultipleKeyEvents(['j', 'j']);
+      assert.deepStrictEqual(
+        modeHandler.vimState.cursors.all.map(({ stop }) => [stop.line, stop.character]),
+        [
+          [2, 7],
+          [3, 2],
+        ],
+      );
+    });
+
+    newTest({
+      title: '$ then j keeps every cursor at the end of the line',
+      start: ['a|b', 'abcd', '|abc', 'ab'],
+      keysPressed: '$j',
+      end: ['ab', 'abc|d', 'abc', 'a|b'],
+    });
   });
 
   suite('Macros', () => {
