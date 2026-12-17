@@ -150,6 +150,132 @@ suite('Undo', () => {
       end: ['123|DEF'],
     });
 
+    newTest({
+      title: '<C-o> in Insert mode creates undo point',
+      start: ['|'],
+      keysPressed: 'i' + 'abc' + '<C-o>0' + 'def' + '<Esc>' + 'u',
+      end: ['|abc'],
+    });
+
+    newTest({
+      title: "'u' with nothing to undo",
+      start: ['a|bc'],
+      keysPressed: 'u',
+      end: ['a|bc'],
+      statusBar: 'Already at oldest change',
+    });
+
+    newTest({
+      title: "'u' with a count larger than the history undoes everything",
+      start: ['|'],
+      keysPressed: 'iabc<Esc>adef<Esc>' + '5u',
+      end: ['|'],
+    });
+
+    newTest({
+      title: 'A change after undo discards what could be redone',
+      start: ['|'],
+      keysPressed: 'iabc<Esc>adef<Esc>' + 'u' + 'x' + '<C-r>',
+      end: ['a|b'],
+      statusBar: 'Already at newest change',
+    });
+
+    newTest({
+      title: "'.' after 'u' repeats the undone change",
+      start: ['one |two three'],
+      keysPressed: 'dw' + 'u' + '.',
+      end: ['one |three'],
+    });
+
+    newTest({
+      title: 'Undo restores marks',
+      start: ['a', 'b', '|c'],
+      keysPressed: 'ma' + 'gg' + 'dd' + 'u' + "'a",
+      end: ['a', 'b', '|c'],
+    });
+
+    newTest({
+      title: 'Undo with multiple cursors',
+      start: ['a|bc', 'a|bc'],
+      keysPressed: 'x' + 'u',
+      end: ['a|bc', 'a|bc'],
+    });
+
+    newTest({
+      title: 'Undo VisualBlock insert',
+      start: ['a|bc', 'abc', 'abc'],
+      keysPressed: '<C-v>jj' + 'Ifoo<Esc>' + 'u',
+      end: ['a|bc', 'abc', 'abc'],
+    });
+
+    suite('Cursor position', () => {
+      newTest({
+        title: "Undo 'o'",
+        start: ['a|bc', 'def'],
+        keysPressed: 'oxyz<Esc>' + 'u',
+        end: ['a|bc', 'def'],
+      });
+
+      newTest({
+        title: "Undo 'O'",
+        start: ['a|bc', 'def'],
+        keysPressed: 'Oxyz<Esc>' + 'u',
+        end: ['a|bc', 'def'],
+      });
+
+      newTest({
+        title: "Undo linewise 'p'",
+        start: ['a|bc', 'def'],
+        keysPressed: 'yyj' + 'p' + 'u',
+        end: ['abc', 'd|ef'],
+      });
+
+      newTest({
+        title: "Undo linewise 'P'",
+        start: ['a|bc', 'def'],
+        keysPressed: 'yyj' + 'P' + 'u',
+        end: ['abc', 'd|ef'],
+      });
+
+      newTest({
+        title: "Undo characterwise 'p'",
+        start: ['a|bc def'],
+        keysPressed: 'yiw$' + 'p' + 'u',
+        end: ['abc de|f'],
+      });
+
+      newTest({
+        title: "Undo 'J' with a count",
+        start: ['a|b', 'c', 'd', 'e'],
+        keysPressed: '3J' + 'u',
+        end: ['a|b', 'c', 'd', 'e'],
+      });
+
+      // Vim's cursor after undoing a linewise change follows from how its undo saves lines rather
+      // than one rule: `cc`, `S` and `guu` go to the first non-blank, `Vc` to column 0, `cj` and
+      // `cip` to the second line, and Vim and Neovim disagree on `dd`
+      newTestSkip({
+        title: "Undo 'cc'",
+        start: ['  ab|cd'],
+        keysPressed: 'ccx<Esc>' + 'u',
+        end: ['  |abcd'],
+      });
+
+      newTest({
+        title: "Undo 'dd' on the last line",
+        start: ['a', 'b', '|c'],
+        keysPressed: 'dd' + 'u',
+        end: ['a', 'b', '|c'],
+      });
+
+      newTest({
+        title: "Undo '.' on another line",
+        start: ['a|bc', 'abc'],
+        keysPressed: 'x' + 'j' + '.' + 'u',
+        end: ['ac', 'a|bc'],
+      });
+    });
+
     // TODO: Make change X, git revert, make change Y, undo
     // TODO: Test interaction with VS Code's native undo
   });
@@ -194,13 +320,79 @@ suite('Undo', () => {
       title: "Can handle 'u' to undo 'U'",
       start: ['|'],
       keysPressed: 'iabc<Esc>Uu',
-      end: ['|abc'],
+      end: ['ab|c'],
     });
 
     newTest({
       title: "Can handle 'U' to undo 'U'",
       start: ['|'],
       keysPressed: 'iabc<Esc>UU',
+      end: ['|abc'],
+    });
+
+    newTest({
+      title: "'U' ignores a count",
+      start: ['|'],
+      keysPressed: 'iabc<Esc>adef<Esc>2U',
+      end: ['|'],
+    });
+
+    newTest({
+      title: "'U' acts on the last changed line after moving away",
+      start: ['|abc', 'def'],
+      keysPressed: 'Axyz<Esc>' + 'j' + 'U',
+      end: ['ab|c', 'def'],
+    });
+
+    newTest({
+      title: "'U' after 'u'",
+      start: ['|'],
+      keysPressed: 'iabc<Esc>adef<Esc>' + 'u' + 'U',
+      end: ['|'],
+    });
+
+    newTest({
+      title: "'u' undoes 'U' after 'u'",
+      start: ['|'],
+      keysPressed: 'iabc<Esc>adef<Esc>' + 'u' + 'U' + 'u',
+      end: ['ab|c'],
+    });
+
+    newTest({
+      title: "'U' after 'u' discards what could be redone",
+      start: ['|'],
+      keysPressed: 'iabc<Esc>adef<Esc>' + 'u' + 'U' + '<C-r>',
+      end: ['|'],
+      statusBar: 'Already at newest change',
+    });
+  });
+
+  suite(':undo and :redo', () => {
+    newTest({
+      title: ':u',
+      start: ['|'],
+      keysPressed: 'iabc<Esc>adef<Esc>' + ':u\n',
+      end: ['ab|c'],
+    });
+
+    newTest({
+      title: ':undo',
+      start: ['|'],
+      keysPressed: 'iabc<Esc>adef<Esc>' + ':undo\n',
+      end: ['ab|c'],
+    });
+
+    newTest({
+      title: ':red',
+      start: ['|'],
+      keysPressed: 'iabc<Esc>adef<Esc>' + ':u\n' + ':red\n',
+      end: ['abc|def'],
+    });
+
+    newTest({
+      title: ':redo',
+      start: ['|'],
+      keysPressed: 'iabc<Esc>adef<Esc>' + ':u\n:u\n' + ':redo\n',
       end: ['|abc'],
     });
   });
@@ -230,6 +422,35 @@ suite('Undo', () => {
       start: ['|'],
       keysPressed: 'iabc<Esc>adef<Esc>uuhlhl<C-r><C-r>',
       end: ['abc|def'],
+    });
+
+    newTest({
+      title: '<C-r> with a count',
+      start: ['|'],
+      keysPressed: 'iabc<Esc>adef<Esc>uu' + '2<C-r>',
+      end: ['abc|def'],
+    });
+
+    newTest({
+      title: '<C-r> with nothing to redo',
+      start: ['a|bc'],
+      keysPressed: '<C-r>',
+      end: ['a|bc'],
+      statusBar: 'Already at newest change',
+    });
+
+    newTest({
+      title: "<C-r> puts the cursor where the change was, not where 'u' left it",
+      start: ['abc|def'],
+      keysPressed: 'x' + 'u' + '0' + '<C-r>',
+      end: ['abc|ef'],
+    });
+
+    newTest({
+      title: "<C-r> of 'dd' after moving away",
+      start: ['a', 'b', '|c', 'd'],
+      keysPressed: 'dd' + 'u' + 'gg' + '<C-r>',
+      end: ['a', 'b', '|d'],
     });
   });
 });

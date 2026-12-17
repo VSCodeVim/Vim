@@ -315,7 +315,7 @@ class UndoStack {
    */
   public pushHistoryStep(step: HistoryStep) {
     this.currentStepIndex++;
-    this.historySteps.splice(this.currentStepIndex + 1);
+    this.historySteps.splice(this.currentStepIndex);
     this.historySteps.push(step);
   }
 
@@ -684,7 +684,12 @@ export class HistoryTracker {
     }
 
     if (this.nextStepCursorsAtStart === undefined) {
-      this.nextStepCursorsAtStart = this.vimState.cursorsInitialState;
+      const cursors = this.vimState.cursorsInitialState;
+      // The extra cursors of a Visual Block insert and the like don't outlive the change, so
+      // undoing it leaves only one cursor, at the top of the block
+      this.nextStepCursorsAtStart = this.vimState.isFakeMultiCursor
+        ? [cursors.reduce((a, b) => (b.start.isBefore(a.start) ? b : a))]
+        : cursors;
       Logger.debug(`Set nextStepCursorsAtStart to ${this.nextStepCursorsAtStart}`);
     }
 
@@ -935,7 +940,8 @@ export class HistoryTracker {
         changes: changesToUndo.map((change) => change.reversed()).reverse(),
         cameFromU: true,
       });
-      this.nextStepCursorsAtStart = [Cursor.atPosition(lastChange.start)];
+      // Undoing the `U` puts the cursor back where it was before the `U`
+      this.nextStepCursorsAtStart = this.vimState.cursorsInitialState;
       this.undoStack.pushHistoryStep(newStep);
 
       this.finishCurrentStep();
