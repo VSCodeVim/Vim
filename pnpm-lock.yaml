@@ -244,8 +244,8 @@ importers:
         specifier: 1.90.0
         version: 1.90.0
       '@vscode/test-electron':
-        specifier: 3.1.0
-        version: 3.1.0(supports-color@8.1.1)
+        specifier: 4.0.0
+        version: 4.0.0
       '@vscode/test-web':
         specifier: 0.0.81
         version: 0.0.81(bare-buffer@3.7.3)(supports-color@8.1.1)
@@ -756,6 +756,7 @@ packages:
   '@koa/router@15.7.1':
     resolution: {integrity: sha512-dAMN3Sp/YBSSpaJ/Mgb2emPs4nPWnrKyfv+Zy22AQGBDC53gClhBwiyXdaC/ZPccMs7JWnzgIl1ungYyzyoScg==}
     engines: {node: '>= 20'}
+    deprecated: 'Security: before 15.7.2, middleware added with router.use() (such as an auth check) can be skipped by a router prefix, a route path, or the case or percent-encoding of a request, and a nested router ignores its host option. Upgrade to 15.7.2 or later: https://github.com/koajs/router/security/advisories'
     peerDependencies:
       koa: ^2.0.0 || ^3.0.0
 
@@ -1072,9 +1073,9 @@ packages:
     resolution: {integrity: sha512-KZlacW7zFdcIOAcpNiV5U9fy0Tfgw7xdEc4rVyuUtQS+UR1Sn32PXuAz+AJ70Y0yzTWh62/pEEpFmWUJl6YySw==}
     engines: {node: '>=22.0.0'}
 
-  '@vscode/test-electron@3.1.0':
-    resolution: {integrity: sha512-CRqv5u+YYoseuNVJ6Tyo4k0sF0mx4qnKMihRB0PjsUF8Dc0WKtCXo6CNL6nWWm5esfFQsQA/pejMj4ZbpJVLTw==}
-    engines: {node: '>=22'}
+  '@vscode/test-electron@4.0.0':
+    resolution: {integrity: sha512-J4g9QMPjnwC/CcM1d2c1EmM0Lb05dfiT1hQHiNijmvBVaG71CPecZGOG+yeulPKgDDD8GL4L68Gg0LrlyO4eWw==}
+    engines: {node: '>=24.5'}
 
   '@vscode/test-web@0.0.81':
     resolution: {integrity: sha512-qAYNX1mf4hE0L3T/186J8AH+Z7Inm81OHMACkkyKE2J6HJZlXou0OgABkSvd8gt0BiPjI+V+xkduAaQ8Kcjexg==}
@@ -3519,15 +3520,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@vscode/test-electron@3.1.0(supports-color@8.1.1)':
+  '@vscode/test-electron@4.0.0':
     dependencies:
-      http-proxy-agent: 7.0.2(supports-color@8.1.1)
-      https-proxy-agent: 7.0.6(supports-color@8.1.1)
       jszip: 3.10.1
       ora: 8.2.0
       semver: 7.8.6
-    transitivePeerDependencies:
-      - supports-color
 
   '@vscode/test-web@0.0.81(bare-buffer@3.7.3)(supports-color@8.1.1)':
     dependencies:

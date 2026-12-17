@@ -194,7 +194,7 @@ abstract class CommandSurround extends BaseCommand {
     return configuration.surround;
   }
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
+  public override doesActionApply(vimState: VimState, keysPressed: readonly string[]): boolean {
     const target = keysPressed[keysPressed.length - 1];
     return (
       super.doesActionApply(vimState, keysPressed) &&
@@ -307,7 +307,7 @@ class CommandSurroundAddSurrounding extends BaseCommand {
     return configuration.surround;
   }
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
+  public override doesActionApply(vimState: VimState, keysPressed: readonly string[]): boolean {
     const replacement = keysPressed[keysPressed.length - 1];
     return (
       super.doesActionApply(vimState, keysPressed) &&
