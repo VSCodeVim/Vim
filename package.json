@@ -582,6 +582,15 @@
           "default": 1000,
           "minimum": 0
         },
+        "vim.insertModeTimeout": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "markdownDescription": "Timeout in milliseconds for remapped commands in Insert and Replace mode. When not set, `#vim.timeout#` is used.",
+          "default": null,
+          "minimum": 0
+        },
         "vim.maxmapdepth": {
           "type": "number",
           "description": "Maximum number of times a mapping is done without resulting in a character to be used.",

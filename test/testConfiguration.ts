@@ -65,6 +65,7 @@ export class Configuration implements IConfiguration {
     obtainIMCmd: '',
   };
   timeout = 1000;
+  insertModeTimeout: number | undefined = undefined;
   maxmapdepth = 100;
   showcmd = true;
   showmodename = true;
