@@ -49,6 +49,7 @@ export function resetGlobalState(): void {
   globalState.substituteState = undefined;
   globalState.searchState = undefined;
   globalState.hl = true;
+  globalState.savedInputMethod = '';
 
   Register.clearAllRegisters();
   HistoryTracker.clearGlobalMarks();
