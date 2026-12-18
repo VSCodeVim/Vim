@@ -5,6 +5,8 @@ pnpm-workspace.yaml
 .vscode/**
 .vscode-test/**
 .vscode-test-web/**
+.claude/**
+coverage/**
 
 **/*.ts
 *.yml
@@ -24,4 +26,6 @@ images/design/**
 tsconfig.json
 esbuild.mts
 gulpfile.js
+eslint.config.mjs
+AGENTS.md
 renovate.json
