@@ -1638,7 +1638,11 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     this.vimState.editor.setDecorations(decoration.easyMotionIncSearch, easyMotionHighlightRanges);
 
     for (const viewChange of this.vimState.postponedCodeViewChanges) {
-      void vscode.commands.executeCommand(viewChange.command, viewChange.args);
+      if ('args' in viewChange) {
+        void vscode.commands.executeCommand(viewChange.command, viewChange.args);
+      } else {
+        void vscode.commands.executeCommand(viewChange.command);
+      }
     }
     this.vimState.postponedCodeViewChanges = [];
 
