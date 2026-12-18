@@ -35,6 +35,14 @@ export class Remappers implements IRemapper {
     return this.remappers.some((r) => r.isPotentialRemap);
   }
 
+  /**
+   * Given keys pressed thus far, could they become a remap in the given mode if
+   * more keys are received?
+   */
+  public couldBeRemapPrefix(keys: string[], mode: Mode): boolean {
+    return this.remappers.some((r) => r.appliesToMode(mode) && r.couldBeRemapPrefix(keys));
+  }
+
   public async sendKey(keys: string[], modeHandler: ModeHandler): Promise<boolean> {
     for (const remapper of this.remappers) {
       if (await remapper.sendKey(keys, modeHandler)) {
@@ -91,6 +99,20 @@ export class Remapper implements IRemapper {
   constructor(configKey: KeyBindingsMapConfigKey, remappedModes: Mode[]) {
     this.configKey = configKey;
     this.remappedModes = remappedModes;
+  }
+
+  /**
+   * Whether this remapper handles remaps for the given mode.
+   */
+  public appliesToMode(mode: Mode): boolean {
+    return this.remappedModes.includes(mode);
+  }
+
+  /**
+   * Given keys pressed thus far, could they become a remap if more keys are received?
+   */
+  public couldBeRemapPrefix(keys: string[]): boolean {
+    return Remapper.hasPotentialRemap(keys, configuration[this.configKey]);
   }
 
   public async sendKey(keys: string[], modeHandler: ModeHandler): Promise<boolean> {

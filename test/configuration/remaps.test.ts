@@ -988,4 +988,53 @@ suite('Remaps', () => {
     keysPressed: 'aii<Esc>l',
     end: ['t|est'],
   });
+
+  newTest({
+    title:
+      'Remap that overrides a built-in action should not fall back to the built-in action after the remap timeout (#10033)',
+    config: {
+      normalModeKeyBindingsNonRecursive: [
+        {
+          before: ['<C-w>', 'c'],
+          after: ['G'],
+        },
+      ],
+    },
+    start: ['|one', 'two', 'three'],
+    steps: [
+      {
+        title: '<C-w>c pressed within the timeout runs the user remap',
+        keysPressed: '<C-w>c',
+        end: ['one', 'two', '|three'],
+      },
+      {
+        keysPressed: 'gg',
+        end: ['|one', 'two', 'three'],
+      },
+      {
+        title: '<C-w> is still buffered waiting for the rest of the remap, even after the timeout',
+        keysPressed: '<C-w>',
+        end: ['|one', 'two', 'three'],
+        afterTimeout: { end: ['|one', 'two', 'three'] },
+      },
+      {
+        title:
+          'c pressed after the timeout must not trigger the overridden built-in <C-w>c (Quit); the timed-out <C-w> is discarded, so c is a plain change operator',
+        keysPressed: 'cwX<Esc>',
+        end: ['|X', 'two', 'three'],
+      },
+      {
+        title: '<C-w> followed by a timeout is discarded again',
+        keysPressed: '<C-w>',
+        end: ['|X', 'two', 'three'],
+        afterTimeout: { end: ['|X', 'two', 'three'] },
+      },
+      {
+        title:
+          'a following key that does not complete a remap is handled on its own (j is a plain j, not <C-w>j)',
+        keysPressed: 'j',
+        end: ['X', '|two', 'three'],
+      },
+    ],
+  });
 });

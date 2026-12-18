@@ -531,7 +531,8 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
 
       if (!handledAsRemap) {
         // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-comparison
-        if (key === SpecialKeys.TimeoutFinished) {
+        const timedOut = key === SpecialKeys.TimeoutFinished;
+        if (timedOut) {
           // Remove the <TimeoutFinished> key and get the key before that. If the <TimeoutFinished>
           // key was the last key, then 'key' will be undefined and won't be sent to handle action.
           this.vimState.recordedState.commandList.pop();
@@ -539,6 +540,30 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
         }
         if (key !== undefined) {
           handledAsAction = await this.handleKeyAsAnAction(key);
+
+          // Keys that timed out while still being only the prefix of a potential remap are
+          // handled as actions, as Vim does. But if handling them left us waiting for another
+          // action key (i.e. they are also the prefix of a built-in multi-key action, like
+          // '<C-w>'), discard them instead: while waiting for another action key the remapper
+          // is skipped entirely (see 'waitingForAnotherActionKey' on RecordedState), so the
+          // next key would run the very built-in action the user's remapping was meant to
+          // override. E.g. after remapping '<C-w>c', pressing '<C-w>', waiting past
+          // 'timeoutlen', then pressing 'c' would run the built-in Quit action (#10033).
+          if (
+            timedOut &&
+            this.vimState.recordedState.waitingForAnotherActionKey &&
+            this.remappers.couldBeRemapPrefix(
+              this.vimState.recordedState.actionKeys,
+              this.vimState.currentModeIncludingPseudoModes,
+            )
+          ) {
+            Logger.trace(
+              `Discarding timed-out keys ${this.vimState.recordedState.actionKeys} that are still the prefix of a potential remap instead of waiting for another action key.`,
+            );
+            this.vimState.recordedState.actionKeys = [];
+            this.vimState.recordedState.waitingForAnotherActionKey = false;
+            void VSCodeContext.set('vim.command', '');
+          }
         }
       }
     } catch (e) {
