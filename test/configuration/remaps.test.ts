@@ -988,4 +988,24 @@ suite('Remaps', () => {
     keysPressed: 'aii<Esc>l',
     end: ['t|est'],
   });
+
+  newTest({
+    title: 'Can map function keys in insert mode keybindings',
+    config: {
+      insertModeKeyBindings: [
+        {
+          before: ['<F1>'],
+          after: ['<Esc>'],
+        },
+        {
+          before: ['<F13>'],
+          after: ['<Esc>'],
+        },
+      ],
+    },
+    start: ['|test'],
+    keysPressed: 'aabc<F1>a!<F13>',
+    end: ['tabc|!est'],
+    endMode: Mode.Normal,
+  });
 });
