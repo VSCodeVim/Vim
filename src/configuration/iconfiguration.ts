@@ -224,6 +224,12 @@ export interface IConfiguration {
   timeout: number;
 
   /**
+   * Timeout in milliseconds for remapped commands in Insert and Replace mode.
+   * Falls back to `timeout` when not set.
+   */
+  insertModeTimeout: number | undefined;
+
+  /**
    * Maximum number of times a mapping is done without resulting in a
    * character to be used. This normally catches endless mappings, like
    * ":map x y" with ":map y x". It still does not catch ":map g wg",
