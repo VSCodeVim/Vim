@@ -1,15 +1,24 @@
 import * as assert from 'assert';
+import * as fs from 'fs';
+import * as path from 'path';
 import * as vscode from 'vscode';
 
 import { getAndUpdateModeHandler } from '../../extension';
 import { EasyMotion } from '../../src/actions/plugins/easymotion/easymotion';
+import { Globals } from '../../src/globals';
 import { ModeHandler } from '../../src/mode/modeHandler';
-import { Register } from '../../src/register/register';
+import { Register, RegisterMode } from '../../src/register/register';
 import { RecordedState } from '../../src/state/recordedState';
 import { VimState } from '../../src/state/vimState';
 import { Clipboard } from '../../src/util/clipboard';
 import { newTest } from '../testSimplifier';
-import { assertEqualLines, setupWorkspace } from '../testUtils';
+import {
+  assertEqualLines,
+  getTestTempDir,
+  reloadRegisters,
+  setConfig,
+  setupWorkspace,
+} from '../testUtils';
 
 suite('register', () => {
   let modeHandler: ModeHandler;
@@ -293,5 +302,71 @@ suite('register', () => {
     assert.strictEqual((await Register.get('.'))?.text, 'Expected for .');
     assert.strictEqual((await Register.get('%'))?.text, 'Expected for %');
     assert.strictEqual((await Register.get(':'))?.text, 'Expected for :');
+  });
+
+  suite('Saved registers', () => {
+    newTest({
+      title: 'Text is still there after a restart',
+      start: ['|one', 'two'],
+      steps: [
+        { keysPressed: '"ayy' + 'jx', end: ['one', '|wo'] },
+        { reloadRegisters: true, keysPressed: '"ap' + '"-p', end: ['one', 'wo', 'o|tne'] },
+      ],
+    });
+
+    test('The last command and insertion are not saved', async () => {
+      await modeHandler.handleMultipleKeyEvents(['i', 'f', 'o', 'o', '<Esc>', '"', 'a', 'y', 'y']);
+      await modeHandler.handleMultipleKeyEvents(':s/foo/bar\n'.split(''));
+      assert.ok(Register.has('.') && Register.has(':'));
+
+      await reloadRegisters();
+      assert.deepStrictEqual(
+        ['.', ':', 'a'].map((name) => Register.has(name)),
+        [false, false, true],
+      );
+    });
+
+    test('Text saved by version 1.0 is loaded, but not its broken macros', async () => {
+      Globals.extensionStoragePath = getTestTempDir();
+      await fs.promises.writeFile(
+        path.join(getTestTempDir(), '.registers'),
+        JSON.stringify({
+          version: '1.0',
+          registers: [
+            ['a', [{ text: 'some text', registerMode: RegisterMode.LineWise }]],
+            ['b', [{ text: { actionsRun: [{ keysPressed: ['x'] }] }, registerMode: 0 }]],
+            // Only the second cursor has content
+            ['c', [null, { text: 'text', registerMode: 0 }]],
+          ],
+        }),
+      );
+      await Register.loadFromDisk(true);
+
+      assert.deepStrictEqual(await Register.get('a'), {
+        text: 'some text',
+        registerMode: RegisterMode.LineWise,
+      });
+      assert.strictEqual(Register.has('b'), false);
+
+      await reloadRegisters();
+      assert.strictEqual((await Register.get('a'))?.text, 'some text');
+      assert.strictEqual((await Register.get('c', 1))?.text, 'text');
+    });
+
+    test('A macro stops at keys that no longer have an action', async () => {
+      await setConfig({ replaceWithRegister: true });
+      await modeHandler.handleMultipleKeyEvents('ione two three'.split('').concat('<Esc>', '0'));
+      await modeHandler.handleMultipleKeyEvents('yiwwqagriwxqw'.split(''));
+      assertEqualLines(['one on three']);
+
+      await reloadRegisters();
+      await setConfig({ replaceWithRegister: false });
+      await modeHandler.handleMultipleKeyEvents('@a'.split(''));
+      assertEqualLines(['one on three']);
+
+      // Keys pressed after that work as usual
+      await modeHandler.handleMultipleKeyEvents('x'.split(''));
+      assertEqualLines(['one on hree']);
+    });
   });
 });
