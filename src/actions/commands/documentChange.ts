@@ -4,6 +4,7 @@ import { PositionDiff, laterOf } from '../../common/motion/position';
 import { VimState } from '../../state/vimState';
 import { Transformation } from '../../transformations/transformations';
 import { BaseCommand } from '../base';
+import { SerializedAction, SerializedPosition } from '../types';
 
 type Change = vscode.TextDocumentContentChangeEvent;
 
@@ -33,6 +34,36 @@ export class DocumentContentChangeAction extends BaseCommand {
     this.contentChanges = [...this.contentChanges, ...changes];
     this.compressChanges();
     this.cursorEnd = cursorPosition;
+  }
+
+  public override serialize(): SerializedAction {
+    const position = (p: Position): SerializedPosition => [p.line, p.character];
+    return {
+      keysPressed: this.keysPressed,
+      insertion: {
+        cursorStart: position(this.cursorStart),
+        cursorEnd: position(this.cursorEnd),
+        changes: this.contentChanges.map(({ range, rangeOffset, rangeLength, text }) => ({
+          start: position(range.start),
+          end: position(range.end),
+          rangeOffset,
+          rangeLength,
+          text,
+        })),
+      },
+    };
+  }
+
+  public static deserialize(
+    insertion: NonNullable<SerializedAction['insertion']>,
+  ): DocumentContentChangeAction {
+    const action = new DocumentContentChangeAction(new Position(...insertion.cursorStart));
+    action.cursorEnd = new Position(...insertion.cursorEnd);
+    action.contentChanges = insertion.changes.map(({ start, end, ...change }) => ({
+      ...change,
+      range: new vscode.Range(new Position(...start), new Position(...end)),
+    }));
+    return action;
   }
 
   public getTransformation(positionDiff: PositionDiff): Transformation {
