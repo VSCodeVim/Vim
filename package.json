@@ -27,7 +27,7 @@
     "url": "https://github.com/VSCodeVim/Vim/issues"
   },
   "engines": {
-    "vscode": "^1.90.0"
+    "vscode": "^1.97.0"
   },
   "categories": [
     "Other",
@@ -1230,8 +1230,8 @@
     "@types/node": "22.20.5",
     "@types/parsimmon": "1.10.9",
     "@types/sinon": "22.0.0",
-    "@types/vscode": "1.90.0",
-    "@vscode/test-electron": "3.1.0",
+    "@types/vscode": "1.97.0",
+    "@vscode/test-electron": "4.0.0",
     "@vscode/test-web": "0.0.81",
     "@vscode/vsce": "^4.0.0",
     "c8": "12.0.0",
@@ -1239,6 +1239,7 @@
     "eslint": "^10.0.0",
     "eslint-config-prettier": "^10.0.0",
     "eslint-plugin-jsdoc": "^65.0.0",
+    "fast-check": "5.0.1",
     "husky": "^9.0.0",
     "lint-staged": "^17.0.0",
     "mocha": "12.0.3",
@@ -1253,5 +1254,5 @@
     "*.{ts,mts,js,mjs,json,md,yml}": "prettier --write",
     "*.{ts,mts}": "eslint --fix"
   },
-  "packageManager": "pnpm@12.26.0"
+  "packageManager": "pnpm@12.29.0"
 }

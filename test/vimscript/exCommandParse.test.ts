@@ -417,6 +417,8 @@ suite('Ex command parsing', () => {
     exParseFails(':eval', VimError.InvalidExpression(''));
     // TODO: exParseFails(':eval 6abc', VimError.InvalidExpression('6abc'));
     exParseFails(':eval 1 1', VimError.TrailingCharacters('1'));
+    exParseFails(':eval "\\', VimError.MissingDoubleQuote('"\\'));
+    exParseFails(":eval 'abc", VimError.MissingSingleQuote("'abc"));
   });
 
   suite(':f[ile]', () => {

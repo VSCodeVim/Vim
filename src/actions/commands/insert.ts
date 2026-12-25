@@ -444,7 +444,7 @@ class InsertDigraph extends BaseCommand {
     vimState.recordedState.transformer.insert(vimState.cursor.stop, char);
   }
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
+  public override doesActionApply(vimState: VimState, keysPressed: readonly string[]): boolean {
     if (!super.doesActionApply(vimState, keysPressed)) {
       return false;
     }
@@ -458,7 +458,7 @@ class InsertDigraph extends BaseCommand {
     );
   }
 
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
+  public override couldActionApply(vimState: VimState, keysPressed: readonly string[]): boolean {
     if (!super.couldActionApply(vimState, keysPressed)) {
       return false;
     }

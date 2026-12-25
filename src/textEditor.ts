@@ -287,6 +287,43 @@ export type EditorScrollDirection = 'up' | 'down';
 export type EditorScrollByUnit = 'line' | 'wrappedLine' | 'page' | 'halfPage';
 
 /**
+ * A VS Code command that changes the view, run after the editor's selections are updated.
+ */
+export type ViewChange =
+  | {
+      command: 'editorScroll';
+      args: {
+        to: EditorScrollDirection;
+        by: EditorScrollByUnit;
+        value: number;
+        revealCursor?: boolean;
+        select?: boolean;
+      };
+    }
+  | {
+      command: 'revealLine';
+      args: {
+        lineNumber: number;
+        at: 'top' | 'center' | 'bottom';
+      };
+    }
+  | {
+      command:
+        | 'workbench.action.navigateLeft'
+        | 'workbench.action.navigateRight'
+        | 'workbench.action.navigateDown'
+        | 'workbench.action.navigateUp'
+        | 'workbench.action.navigateEditorGroups'
+        | 'workbench.action.splitEditor'
+        | 'workbench.action.splitEditorOrthogonal'
+        | 'workbench.action.evenEditorWidths'
+        | 'workbench.action.increaseViewWidth'
+        | 'workbench.action.decreaseViewWidth'
+        | 'workbench.action.increaseViewHeight'
+        | 'workbench.action.decreaseViewHeight';
+    };
+
+/**
  * Positions in the view for cursor move command.
  */
 export type CursorMovePosition =

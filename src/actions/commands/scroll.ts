@@ -113,7 +113,7 @@ abstract class CommandScrollAndMoveCursor extends BaseCommand {
     if (scrollLines > 0) {
       const args = {
         to: this.to,
-        by: 'line',
+        by: 'line' as const,
         value: scrollLines,
         revealCursor: smoothScrolling,
         select: isVisualMode(vimState.currentMode),

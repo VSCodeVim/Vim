@@ -14,7 +14,8 @@ export enum ErrorCode {
   MultipleMatches = 93,
   NoMatchingBuffer = 94,
   NoSuchVariable = 108,
-  MissingQuote = 114,
+  MissingDoubleQuote = 114,
+  MissingSingleQuote = 115,
   UnknownFunction_call = 117,
   TooManyArgs = 118,
   NotEnoughArgs = 119,
@@ -168,8 +169,11 @@ export class VimError extends Error {
   static NoSuchVariable(name: string): VimError {
     return new VimError(ErrorCode.NoSuchVariable, `No such variable: "${name}"`);
   }
-  static MissingQuote(): VimError {
-    return new VimError(ErrorCode.MissingQuote, 'Missing quote');
+  static MissingDoubleQuote(text: string): VimError {
+    return new VimError(ErrorCode.MissingDoubleQuote, `Missing double quote: ${text}`);
+  }
+  static MissingSingleQuote(text: string): VimError {
+    return new VimError(ErrorCode.MissingSingleQuote, `Missing single quote: ${text}`);
   }
   static UnknownFunction_call(func: string): VimError {
     return new VimError(ErrorCode.UnknownFunction_call, `Unknown function: ${func}`);
