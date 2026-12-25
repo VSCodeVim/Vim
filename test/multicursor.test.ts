@@ -7,6 +7,20 @@ import { assertEqualLines, setupWorkspace } from './testUtils';
 suite('Multicursor', () => {
   setup(setupWorkspace);
 
+  for (const [keysPressed, count] of [
+    ['3gbgb', 4],
+    ['gb3gbgb', 5],
+    ['2gb2gb', 4],
+  ] as const) {
+    newTest({
+      title: `gb consumes the count for each command: ${keysPressed}`,
+      start: ['|vim', 'vim', 'vim', 'vim', 'vim', 'vim', 'vim'],
+      keysPressed,
+      endMode: Mode.Visual,
+      end: Array.from({ length: 7 }, (_, i) => (i < count ? '[vi|m]' : 'vim')),
+    });
+  }
+
   suite('Motions', () => {
     for (const foldfix of [true, false]) {
       suite(`j and k ${foldfix ? '(foldfix)' : ''}`, () => {
