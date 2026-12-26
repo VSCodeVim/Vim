@@ -8,7 +8,7 @@ import { StatusBar } from '../../statusBar';
 import { BaseCommand, RegisterAction } from '../base';
 
 @RegisterAction
-class GoToDeclaration extends BaseCommand {
+class GoToDefinitionOrDeclaration extends BaseCommand {
   modes = [Mode.Normal];
   keys = [
     ['g', 'd'],
@@ -17,7 +17,12 @@ class GoToDeclaration extends BaseCommand {
   override isJump = true;
 
   public override async exec(vimState: VimState): Promise<void> {
-    await vscode.commands.executeCommand('editor.action.goToDeclaration');
+    // VS Code's legacy goToDeclaration command is an alias for revealDefinition.
+    await vscode.commands.executeCommand(
+      this.keysPressed[1] === 'D'
+        ? 'editor.action.revealDeclaration'
+        : 'editor.action.revealDefinition',
+    );
 
     if (vimState.editor === vscode.window.activeTextEditor) {
       // We didn't switch to a different editor
