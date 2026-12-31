@@ -972,6 +972,62 @@ suite('Motions in Normal Mode', () => {
     end: ['blah', 'duh', 'dur', 'hu|r'],
   });
 
+  newTest({
+    title: 'g_ on a blank line',
+    start: ['ab', '  | ', 'cd'],
+    keysPressed: 'g_',
+    end: ['ab', '|   ', 'cd'],
+  });
+
+  newTest({
+    title: 'g_ after the last non-blank character goes back to it',
+    start: ['ab cd | ', 'ef'],
+    keysPressed: 'g_',
+    end: ['ab c|d  ', 'ef'],
+  });
+
+  newTest({
+    title: 'dg_ keeps trailing blanks',
+    start: ['a|b cd \t', 'ef'],
+    keysPressed: 'dg_',
+    end: ['a| \t', 'ef'],
+  });
+
+  newTest({
+    title: 'dg_ after the last non-blank character deletes both ends',
+    start: ['ab cd | ', 'ef'],
+    keysPressed: 'dg_',
+    end: ['ab |c', 'ef'],
+  });
+
+  newTest({
+    title: 'dg_ on a blank line',
+    start: ['ab', '  | ', 'cd'],
+    keysPressed: 'dg_',
+    end: ['ab', '|', 'cd'],
+  });
+
+  newTest({
+    title: 'dg_ on an empty line',
+    start: ['ab', '|', 'cd'],
+    keysPressed: 'dg_',
+    end: ['ab', '|', 'cd'],
+  });
+
+  newTest({
+    title: 'd[count]g_',
+    start: ['a|b', 'cd  ', 'ef'],
+    keysPressed: 'd2g_',
+    end: ['a|  ', 'ef'],
+  });
+
+  newTest({
+    title: 'vg_ after the last non-blank character selects back to it',
+    start: ['ab cd | ', 'ef'],
+    keysPressed: 'vg_d',
+    end: ['ab |c', 'ef'],
+  });
+
   suite('`go` motion', () => {
     newTest({
       title: '`go` without count goes to start of document',

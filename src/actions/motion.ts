@@ -1115,24 +1115,27 @@ class MoveScreenLineEnd extends MoveByScreenLine {
 }
 
 @RegisterAction
-class MoveScreenLineEndNonBlank extends MoveByScreenLine {
+class MoveLastNonBlank extends CountedMovement {
   keys = ['g', '_'];
-  movementType: CursorMovePosition = 'wrappedLineLastNonWhitespaceCharacter';
 
   public override async execActionWithCount(
-    cursor: ReadonlyCursor,
+    { stop: position }: ReadonlyCursor,
     vimState: VimState,
     count: number,
   ): Promise<Position | IMovement> {
-    count ||= 1;
-    const pos = await super.execActionWithCount(cursor, vimState, count);
+    const { lineNumber, text } = vimState.document.lineAt(position.getDown(Math.max(count - 1, 0)));
+    const lastNonBlank = new Position(
+      lineNumber,
+      Math.max(text.replace(/[ \t]+$/, '').length - 1, 0),
+    );
 
-    // If in visual, return a selection
-    if (pos instanceof Position) {
-      return pos.getDown(count - 1);
-    } else {
-      return { start: pos.start, stop: pos.stop.getDown(count - 1).getLeftThroughLineBreaks() };
+    if (!vimState.recordedState.operator) {
+      return lastNonBlank;
     }
+    // Operators include the character at both ends
+    return lastNonBlank.isBefore(position)
+      ? { start: position.getRight(), stop: lastNonBlank }
+      : lastNonBlank.getRight();
   }
 }
 

@@ -161,4 +161,50 @@ suite('Motions on a wrapped line', () => {
       end: ['on|ten old cat dog  ', 'next line'],
     });
   });
+
+  suite('g_', () => {
+    newTest({
+      title: 'g_ goes to the last non-blank character of the whole line',
+      start: ['on|e two six ten old cat dog  ', 'next line'],
+      keysPressed: 'g_',
+      end: ['one two six ten old cat do|g  ', 'next line'],
+    });
+
+    newTest({
+      title: '<C-o>g_ goes before the last non-blank character',
+      start: ['on|e two six ten old cat dog  ', 'next line'],
+      keysPressed: 'i<C-o>g_',
+      end: ['one two six ten old cat do|g  ', 'next line'],
+      endMode: Mode.Insert,
+    });
+
+    newTest({
+      title: 'g_ with several cursors',
+      start: ['|one two six ten old cat dog  ', 'on|e two six ten'],
+      keysPressed: 'g_',
+      end: ['one two six ten old cat do|g  ', 'one two six te|n'],
+    });
+
+    newTest({
+      title: 'dg_ deletes through the last non-blank character',
+      start: ['on|e two six ten old cat dog  ', 'next line'],
+      keysPressed: 'dg_',
+      end: ['on|  ', 'next line'],
+    });
+
+    newTest({
+      title: 'vg_ selects through the last non-blank character',
+      start: ['on|e two six ten old cat dog  ', 'next line'],
+      keysPressed: 'vg_',
+      end: ['on[e two six ten old cat do|g]  ', 'next line'],
+      endMode: Mode.Visual,
+    });
+
+    newTest({
+      title: '[count]g_ counts lines, not screen lines',
+      start: ['on|e two six ten old cat dog  ', 'next line  '],
+      keysPressed: '2g_',
+      end: ['one two six ten old cat dog  ', 'next lin|e  '],
+    });
+  });
 });
