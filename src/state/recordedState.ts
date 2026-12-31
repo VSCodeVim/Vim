@@ -1,6 +1,7 @@
 import { IBaseAction, IBaseOperator } from '../actions/types';
 import { configuration } from '../configuration/configuration';
 import { Mode, isVisualMode } from '../mode/mode';
+import type { RegisterMode } from '../register/register';
 import { SpecialKeys } from '../util/specialKeys';
 import { PositionDiff } from './../common/motion/position';
 import { Transformer } from './../transformations/transformer';
@@ -177,6 +178,11 @@ export class RecordedState {
    * Example: if user presses 2d3w it deletes 6 words.
    */
   public operatorCount: number = 0;
+
+  /**
+   * How `v` or `V` after the operator makes it treat the motion, as in `dvb` or `yVw`.
+   */
+  public forcedMotion: RegisterMode.CharacterWise | RegisterMode.LineWise | undefined;
 
   /**
    * For each cursor, whether the motion that moved it was inclusive. See `BaseMovement.inclusive`.

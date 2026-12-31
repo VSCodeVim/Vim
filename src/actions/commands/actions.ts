@@ -53,6 +53,41 @@ class EnableExtension extends BaseCommand {
   }
 }
 
+abstract class ForceMotion extends BaseCommand {
+  modes = [Mode.Normal];
+  override isCompleteAction = false;
+  override actionType = 'forcedMotion' as const;
+  override preservesDesiredColumn = true;
+  protected abstract readonly registerMode: RegisterMode.CharacterWise | RegisterMode.LineWise;
+  override runsOnceForEveryCursor() {
+    return false;
+  }
+
+  public override async exec(vimState: VimState): Promise<void> {
+    vimState.recordedState.forcedMotion = this.registerMode;
+    // A count after this multiplies the one before it, like for the operator itself
+    vimState.recordedState.operatorCount = vimState.recordedState.count;
+  }
+
+  protected override isEnabled(vimState: VimState): boolean {
+    return vimState.currentModeIncludingPseudoModes === Mode.OperatorPendingMode;
+  }
+}
+
+/** `:help o_v` */
+@RegisterAction
+class ForceCharacterWise extends ForceMotion {
+  keys = ['v'];
+  protected override readonly registerMode = RegisterMode.CharacterWise;
+}
+
+/** `:help o_V` */
+@RegisterAction
+class ForceLineWise extends ForceMotion {
+  keys = ['V'];
+  protected override readonly registerMode = RegisterMode.LineWise;
+}
+
 @RegisterAction
 export class CommandNumber extends BaseCommand {
   modes = [Mode.Normal, Mode.Visual, Mode.VisualLine, Mode.VisualBlock];

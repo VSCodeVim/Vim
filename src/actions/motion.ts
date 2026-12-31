@@ -356,6 +356,16 @@ export class MoveDown extends BaseMovement {
     vimState: VimState,
   ): Promise<Position> {
     vimState.currentRegisterMode = RegisterMode.LineWise;
+    if (vimState.recordedState.forcedMotion !== undefined) {
+      // `v` makes the column matter
+      return adjustForDesiredColumn({
+        position,
+        desiredColumn: vimState.desiredColumn,
+        multicursorIndex: this.multicursorIndex,
+      })
+        .getDown()
+        .getLeftIfEOL();
+    }
     return position.getDown();
   }
 }
@@ -400,6 +410,16 @@ export class MoveUp extends BaseMovement {
     vimState: VimState,
   ): Promise<Position> {
     vimState.currentRegisterMode = RegisterMode.LineWise;
+    if (vimState.recordedState.forcedMotion !== undefined) {
+      // `v` makes the column matter
+      return adjustForDesiredColumn({
+        position,
+        desiredColumn: vimState.desiredColumn,
+        multicursorIndex: this.multicursorIndex,
+      })
+        .getUp()
+        .getLeftIfEOL();
+    }
     return position.getUp();
   }
 }
@@ -810,7 +830,7 @@ class MoveDownUnderscore extends CountedMovement {
   ): Promise<Position | IMovement> {
     vimState.currentRegisterMode = RegisterMode.LineWise;
     const pos = position.getDown(Math.max(count - 1, 0));
-    return vimState.recordedState.operator
+    return vimState.recordedState.operator && vimState.recordedState.forcedMotion === undefined
       ? pos
       : TextEditor.getFirstNonWhitespaceCharOnLine(vimState.document, pos.line);
   }
@@ -1728,7 +1748,7 @@ class MoveParagraphEnd extends BaseMovement {
   ): Promise<Position> {
     const paragraphEnd = getCurrentParagraphEnd(position);
 
-    if (vimState.recordedState.operator) {
+    if (vimState.recordedState.operator && vimState.recordedState.forcedMotion === undefined) {
       /**
        * With a count, later iterations start wherever the previous one stopped (see #4488), so
        * whether the operator is linewise depends on where the first iteration started.
@@ -1900,7 +1920,9 @@ class MoveToMatchingBracket extends BaseMovement {
         stop: this.inclusive ? cursor.stop.getRight() : cursor.stop,
       };
     } else {
-      return result.getRight();
+      return !this.inclusive && vimState.recordedState.forcedMotion !== undefined
+        ? result
+        : result.getRight();
     }
   }
 
@@ -2388,9 +2410,10 @@ class MoveToUnclosedRoundBracketForward extends MoveToMatchingBracket {
     }
 
     if (
-      vimState.recordedState.operator instanceof ChangeOperator ||
-      vimState.recordedState.operator instanceof DeleteOperator ||
-      vimState.recordedState.operator instanceof YankOperator
+      vimState.recordedState.forcedMotion === undefined &&
+      (vimState.recordedState.operator instanceof ChangeOperator ||
+        vimState.recordedState.operator instanceof DeleteOperator ||
+        vimState.recordedState.operator instanceof YankOperator)
     ) {
       return result.getLeftThroughLineBreaks();
     }
@@ -2435,9 +2458,10 @@ class MoveToUnclosedCurlyBracketForward extends MoveToMatchingBracket {
     }
 
     if (
-      vimState.recordedState.operator instanceof ChangeOperator ||
-      vimState.recordedState.operator instanceof DeleteOperator ||
-      vimState.recordedState.operator instanceof YankOperator
+      vimState.recordedState.forcedMotion === undefined &&
+      (vimState.recordedState.operator instanceof ChangeOperator ||
+        vimState.recordedState.operator instanceof DeleteOperator ||
+        vimState.recordedState.operator instanceof YankOperator)
     ) {
       return result.getLeftThroughLineBreaks();
     }

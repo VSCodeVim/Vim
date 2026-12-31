@@ -8,7 +8,7 @@ import { DocumentContentChangeAction } from '../actions/commands/documentChange'
 import { QuitRecordMacro } from '../actions/commands/macro';
 import { ReplaceCharacter } from '../actions/commands/replace';
 import { MoveLineEnd } from '../actions/motion';
-import { BaseOperator } from '../actions/operator';
+import { BaseOperator, ChangeOperator } from '../actions/operator';
 import { EasyMotion } from '../actions/plugins/easymotion/easymotion';
 import { SearchByNCharCommand } from '../actions/plugins/easymotion/easymotion.cmd';
 import { IBaseAction } from '../actions/types';
@@ -1101,14 +1101,41 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       this.vimState.recordedState.transformer.cursorIndex = i;
 
       const inclusive = recordedState.motionInclusive[i] ?? false;
-      if (start.isAfter(stop)) {
+      const isBackward = start.isAfter(stop);
+      if (isBackward) {
         [start, stop] = [stop, start];
         if (inclusive && !isVisualMode(startingMode)) {
           stop = stop.getRight();
         }
       }
 
-      if (!isVisualMode(startingMode) && startingRegisterMode !== RegisterMode.LineWise) {
+      let registerMode = startingRegisterMode;
+      if (recordedState.forcedMotion !== undefined && !isVisualMode(startingMode)) {
+        ({ stop, registerMode } = this.forceMotion(
+          start,
+          stop,
+          startingRegisterMode,
+          inclusive,
+          isBackward,
+        ));
+        this.vimState.currentRegisterMode = registerMode;
+
+        const isEmpty = registerMode === RegisterMode.CharacterWise && stop.isBeforeOrEqual(start);
+        if (isEmpty || registerMode === RegisterMode.LineWise) {
+          // The cursor doesn't go to the start of the text object
+          recordedState.operatorPositionDiff = undefined;
+        }
+        if (isEmpty) {
+          // Nothing is left to operate on, e.g. for `dvl` on the last character of a line
+          if (operator instanceof ChangeOperator) {
+            await this.vimState.setCurrentMode(Mode.Insert);
+          }
+          resultingCursors.push(Cursor.atPosition(start));
+          continue;
+        }
+      }
+
+      if (!isVisualMode(startingMode) && registerMode !== RegisterMode.LineWise) {
         stop = stop.getLeftThroughLineBreaks(true);
       }
 
@@ -1138,6 +1165,54 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       const transformer = this.vimState.recordedState.transformer;
       await executeTransformations(this, transformer.transformations);
     }
+  }
+
+  /**
+   * Applies the `v` or `V` typed after an operator to the range its motion covers. See `:help o_v`.
+   *
+   * @param stop the end of the range, exclusive unless `registerMode` is linewise
+   * @param registerMode whether the motion is characterwise or linewise by itself
+   * @param inclusive whether the motion is inclusive, so that `stop` is just after its last character
+   * @param isBackward whether `stop` is where the motion started rather than where it went
+   */
+  private forceMotion(
+    start: Position,
+    stop: Position,
+    registerMode: RegisterMode,
+    inclusive: boolean,
+    isBackward: boolean,
+  ): { stop: Position; registerMode: RegisterMode } {
+    const document = this.vimState.document;
+    stop = document.validatePosition(stop);
+
+    if (this.vimState.recordedState.forcedMotion === RegisterMode.LineWise) {
+      return { stop, registerMode: RegisterMode.LineWise };
+    }
+
+    // A linewise motion becomes exclusive, and a characterwise one toggles between inclusive and
+    // exclusive. Exclusive motions that reach the end of a line count as inclusive: Vim's cursor
+    // can't go past the last character, so it makes them inclusive to cover it.
+    let becomesExclusive = true;
+    if (registerMode === RegisterMode.LineWise) {
+      // Linewise text objects end at the start of their last line
+      stop = inclusive ? stop.getLineBegin() : stop.getLeftIfEOL();
+    } else {
+      becomesExclusive =
+        inclusive || (!isBackward && stop.character > 0 && stop.isLineEnd(document));
+      stop = becomesExclusive
+        ? stop.getSurrogateAwareLeft(document)
+        : stop.getSurrogateAwareRight(document);
+    }
+
+    // See `:help exclusive-linewise`
+    if (becomesExclusive && stop.isLineBeginning() && stop.line > start.line) {
+      stop = stop.getUp().getLineEnd();
+      if (start.isBeforeOrEqual(TextEditor.getFirstNonWhitespaceCharOnLine(document, start.line))) {
+        return { stop, registerMode: RegisterMode.LineWise };
+      }
+    }
+
+    return { stop, registerMode: RegisterMode.CharacterWise };
   }
 
   public async replayActions(transformation: ReplayActions): Promise<void> {
