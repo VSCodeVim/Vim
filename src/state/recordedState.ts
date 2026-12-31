@@ -179,6 +179,11 @@ export class RecordedState {
   public operatorCount: number = 0;
 
   /**
+   * For each cursor, whether the motion that moved it was inclusive. See `BaseMovement.inclusive`.
+   */
+  public motionInclusive: boolean[] = [];
+
+  /**
    * The register name for this action.
    */
   public registerName: string;

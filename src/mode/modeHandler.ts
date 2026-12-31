@@ -1035,6 +1035,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
         this.vimState,
         recordedState.count,
       );
+      recordedState.motionInclusive[i] = movement.inclusive;
       // Look the cursor up after the motion, in case the motion replaced the cursors
       const cursor = this.vimState.cursors.all[i];
 
@@ -1099,8 +1100,12 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       operator.multicursorIndex = i;
       this.vimState.recordedState.transformer.cursorIndex = i;
 
+      const inclusive = recordedState.motionInclusive[i] ?? false;
       if (start.isAfter(stop)) {
         [start, stop] = [stop, start];
+        if (inclusive && !isVisualMode(startingMode)) {
+          stop = stop.getRight();
+        }
       }
 
       if (!isVisualMode(startingMode) && startingRegisterMode !== RegisterMode.LineWise) {

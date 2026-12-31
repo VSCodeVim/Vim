@@ -20,6 +20,7 @@ import { getCurrentParagraphBeginning, getCurrentParagraphEnd } from './paragrap
 import { WordType } from './word';
 
 export abstract class TextObject extends BaseMovement {
+  override inclusive = true;
   override modes = [Mode.Normal, Mode.Visual, Mode.VisualBlock];
 
   public override async execActionForOperator(
@@ -349,6 +350,7 @@ export class SelectInnerBigWord extends TextObject {
 @RegisterAction
 export class SelectSentence extends TextObject {
   keys = ['a', 's'];
+  override inclusive = false;
 
   public async execAction(cursor: ReadonlyCursor, vimState: VimState): Promise<IMovement> {
     let start: Position;
@@ -403,6 +405,7 @@ export class SelectSentence extends TextObject {
 @RegisterAction
 export class SelectInnerSentence extends TextObject {
   keys = ['i', 's'];
+  override inclusive = false;
 
   public async execAction(cursor: ReadonlyCursor, vimState: VimState): Promise<IMovement> {
     let start: Position;

@@ -215,6 +215,48 @@ suite('Mode Normal', () => {
   });
 
   newTest({
+    title: "Can handle 'd[(' without deleting the character under the cursor",
+    start: ['a (b c| d) e'],
+    keysPressed: 'd[(',
+    end: ['a | d) e'],
+  });
+
+  newTest({
+    title: "Can handle 'd[{' without deleting the character under the cursor",
+    start: ['a {b c| d} e'],
+    keysPressed: 'd[{',
+    end: ['a | d} e'],
+  });
+
+  newTest({
+    title: "Can handle 'dW' on the last word of a line without joining lines",
+    start: ['one t|wo', 'three'],
+    keysPressed: 'dW',
+    end: ['one |t', 'three'],
+  });
+
+  newTest({
+    title: "Can handle 'dW' on an empty line",
+    start: ['a', '|', 'b c'],
+    keysPressed: 'dW',
+    end: ['a', '|b c'],
+  });
+
+  newTest({
+    title: "Can handle 'dge', which includes the character under the cursor",
+    start: ['one two thr|ee'],
+    keysPressed: 'dge',
+    end: ['one tw|e'],
+  });
+
+  newTest({
+    title: "Can handle 'dgE', which includes the character under the cursor",
+    start: ['one two-x thr|ee'],
+    keysPressed: 'dgE',
+    end: ['one two-|e'],
+  });
+
+  newTest({
     title: "Can handle 'd/'",
     start: ['one |two three four'],
     keysPressed: 'd/four\n',

@@ -37,6 +37,7 @@ class MoveCamelCaseWordBegin extends CamelCaseBaseMovement {
       // TODO use execForOperator? Or maybe dont?
 
       // See note for w
+      this.inclusive = true;
       return position.nextWordEnd(vimState.document, { wordType: WordType.CamelCase }).getRight();
     } else {
       return position.nextWordStart(vimState.document, { wordType: WordType.CamelCase });
@@ -48,6 +49,7 @@ class MoveCamelCaseWordBegin extends CamelCaseBaseMovement {
 @RegisterAction
 class MoveCamelCaseWordEnd extends CamelCaseBaseMovement {
   keys = ['<leader>', 'e'];
+  override inclusive = true;
 
   public override async execAction(
     { stop: position }: ReadonlyCursor,
