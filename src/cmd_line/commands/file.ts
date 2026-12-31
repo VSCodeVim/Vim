@@ -3,6 +3,7 @@ import { doesFileExist } from 'platform/fs';
 import untildify from 'untildify';
 import * as vscode from 'vscode';
 import { Position } from 'vscode';
+import { VimError } from '../../error';
 import { VimState } from '../../state/vimState';
 import { Logger } from '../../util/logger';
 import { getPathDetails, resolveUri } from '../../util/path';
@@ -121,6 +122,11 @@ export class FileCommand extends ExCommand {
   }
 
   async execute(vimState: VimState): Promise<void> {
+    if (this.arguments.name === 'edit' && this.arguments.file === undefined) {
+      await this.reload(vimState, this.arguments.bang, this.arguments.cmd);
+      return;
+    }
+
     const args = getLegacyArgs(this.arguments);
 
     if (args.bang) {
@@ -240,5 +246,30 @@ export class FileCommand extends ExCommand {
     await vscode.window.showTextDocument(doc, options);
 
     await hidePreviousEditor();
+  }
+
+  /** `:e[dit][!] [+cmd]` with no file name reads the current file from disk again */
+  private async reload(vimState: VimState, bang: boolean, cmd?: FileCmd): Promise<void> {
+    if (!bang) {
+      // The tab can have unsaved changes when the document doesn't, e.g. in another notebook cell
+      const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+      if (vimState.document.isDirty || tab?.isDirty) {
+        throw VimError.NoWriteSinceLastChange();
+      }
+      if (vimState.document.isUntitled) {
+        throw VimError.NoFileName();
+      }
+    }
+
+    await vscode.commands.executeCommand('workbench.action.files.revert');
+
+    const lastLine = vimState.document.lineCount - 1;
+    let line = vimState.cursorStopPosition.line;
+    if (cmd) {
+      line = cmd.type === 'line_number' ? Math.max(cmd.line - 1, 0) : lastLine;
+    }
+    vimState.cursorStartPosition = vimState.cursorStopPosition = vimState.cursorStopPosition
+      .with({ line: Math.min(line, lastLine) })
+      .obeyStartOfLine(vimState.document);
   }
 }
