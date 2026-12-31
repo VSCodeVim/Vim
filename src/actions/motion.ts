@@ -1094,6 +1094,24 @@ class MoveScreenNonBlank extends MoveByScreenLine {
 class MoveScreenLineEnd extends MoveByScreenLine {
   keys = ['g', '$'];
   movementType: CursorMovePosition = 'wrappedLineEnd';
+
+  public override async execActionWithCount(
+    cursor: ReadonlyCursor,
+    vimState: VimState,
+    count: number,
+  ): Promise<Position | IMovement> {
+    const result = await super.execActionWithCount(cursor, vimState, count);
+    if (vimState.recordedState.operator) {
+      return result;
+    }
+
+    // VS Code moves after the last character of the screen line. If the line wraps there, that's
+    // the first character of the next screen line.
+    const onLastChar = (pos: Position) => (pos.isLineEnd(vimState.document) ? pos : pos.getLeft());
+    return result instanceof Position
+      ? onLastChar(result)
+      : { ...result, stop: onLastChar(result.stop) };
+  }
 }
 
 @RegisterAction
