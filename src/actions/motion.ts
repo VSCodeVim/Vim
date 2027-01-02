@@ -57,6 +57,7 @@ function adjustForDesiredColumn(args: {
  */
 
 export abstract class ExpandingSelection extends BaseMovement {
+  override inclusive = true;
   protected override selectionType = SelectionType.Expanding;
 
   protected override adjustCursor(
@@ -355,6 +356,16 @@ export class MoveDown extends BaseMovement {
     vimState: VimState,
   ): Promise<Position> {
     vimState.currentRegisterMode = RegisterMode.LineWise;
+    if (vimState.recordedState.forcedMotion !== undefined) {
+      // `v` makes the column matter
+      return adjustForDesiredColumn({
+        position,
+        desiredColumn: vimState.desiredColumn,
+        multicursorIndex: this.multicursorIndex,
+      })
+        .getDown()
+        .getLeftIfEOL();
+    }
     return position.getDown();
   }
 }
@@ -399,6 +410,16 @@ export class MoveUp extends BaseMovement {
     vimState: VimState,
   ): Promise<Position> {
     vimState.currentRegisterMode = RegisterMode.LineWise;
+    if (vimState.recordedState.forcedMotion !== undefined) {
+      // `v` makes the column matter
+      return adjustForDesiredColumn({
+        position,
+        desiredColumn: vimState.desiredColumn,
+        multicursorIndex: this.multicursorIndex,
+      })
+        .getUp()
+        .getLeftIfEOL();
+    }
     return position.getUp();
   }
 }
@@ -809,7 +830,7 @@ class MoveDownUnderscore extends CountedMovement {
   ): Promise<Position | IMovement> {
     vimState.currentRegisterMode = RegisterMode.LineWise;
     const pos = position.getDown(Math.max(count - 1, 0));
-    return vimState.recordedState.operator
+    return vimState.recordedState.operator && vimState.recordedState.forcedMotion === undefined
       ? pos
       : TextEditor.getFirstNonWhitespaceCharOnLine(vimState.document, pos.line);
   }
@@ -863,6 +884,7 @@ function findHelper(
 @RegisterAction
 class MoveFindForward extends CountedMovement {
   keys = ['f', '<character>'];
+  override inclusive = true;
 
   public override async execActionWithCount(
     cursor: ReadonlyCursor,
@@ -946,6 +968,7 @@ function tilHelper(
 @RegisterAction
 class MoveTilForward extends CountedMovement {
   keys = ['t', '<character>'];
+  override inclusive = true;
 
   public override async execActionWithCount(
     cursor: ReadonlyCursor,
@@ -1018,6 +1041,7 @@ class MoveRepeat extends CountedMovement {
   ): Promise<Position | IMovement> {
     const movement = vimState.lastSemicolonRepeatableMovement;
     if (movement) {
+      this.inclusive = movement.inclusive;
       return movement.execActionWithCount(cursor, vimState, count);
     }
     return cursor.stop;
@@ -1036,6 +1060,7 @@ class MoveRepeatReversed extends CountedMovement {
     const semiColonMovement = vimState.lastSemicolonRepeatableMovement;
     const commaMovement = vimState.lastCommaRepeatableMovement;
     if (commaMovement) {
+      this.inclusive = commaMovement.inclusive;
       const result = commaMovement.execActionWithCount(cursor, vimState, count);
 
       // Make sure these don't change. Otherwise, comma's direction flips back
@@ -1052,6 +1077,7 @@ class MoveRepeatReversed extends CountedMovement {
 @RegisterAction
 export class MoveLineEnd extends CountedMovement {
   keys = [['$'], ['<End>'], ['<D-right>']];
+  override inclusive = true;
 
   public override async execActionWithCount(
     { stop: position }: ReadonlyCursor,
@@ -1093,12 +1119,14 @@ class MoveScreenNonBlank extends MoveByScreenLine {
 @RegisterAction
 class MoveScreenLineEnd extends MoveByScreenLine {
   keys = ['g', '$'];
+  override inclusive = true;
   movementType: CursorMovePosition = 'wrappedLineEnd';
 }
 
 @RegisterAction
 class MoveScreenLineEndNonBlank extends MoveByScreenLine {
   keys = ['g', '_'];
+  override inclusive = true;
   movementType: CursorMovePosition = 'wrappedLineLastNonWhitespaceCharacter';
 
   public override async execActionWithCount(
@@ -1453,6 +1481,37 @@ class EndOfSpecificLine extends CountedMovement {
   }
 }
 
+/**
+ * Returns where a `w` or `W` from `position` to `result` ends for an operator.
+ */
+function endOfWordMotionForOperator(
+  document: vscode.TextDocument,
+  position: Position,
+  result: Position,
+): Position {
+  /*
+  From the Vim documentation:
+
+  Another special case: When using the "w" motion in combination with an
+  operator and the last word moved over is at the end of a line, the end of
+  that word becomes the end of the operated text, not the first word in the
+  next line.
+  */
+
+  if (
+    result.line > position.line + 1 ||
+    (result.line === position.line + 1 && result.isFirstWordOfLine(document))
+  ) {
+    return position.getLineEnd();
+  }
+
+  if (result.isLineEnd(document)) {
+    return new Position(result.line, result.character + 1);
+  }
+
+  return result;
+}
+
 @RegisterAction
 export class MoveWordBegin extends BaseMovement {
   keys = ['w'];
@@ -1462,6 +1521,7 @@ export class MoveWordBegin extends BaseMovement {
     vimState: VimState,
     { last }: Iteration = singleIteration,
   ): Promise<Position> {
+    this.inclusive = false;
     if (
       last &&
       !configuration.changeWordIncludesWhitespace &&
@@ -1485,6 +1545,7 @@ export class MoveWordBegin extends BaseMovement {
       if (' \t'.includes(char)) {
         return position.nextWordStart(vimState.document);
       } else {
+        this.inclusive = true;
         return position.nextWordEnd(vimState.document, { inclusive: true }).getRight();
       }
     } else {
@@ -1500,27 +1561,7 @@ export class MoveWordBegin extends BaseMovement {
     const position = cursor.stop;
     const result = await this.execAction(cursor, vimState, iteration);
 
-    /*
-    From the Vim documentation:
-
-    Another special case: When using the "w" motion in combination with an
-    operator and the last word moved over is at the end of a line, the end of
-    that word becomes the end of the operated text, not the first word in the
-    next line.
-    */
-
-    if (
-      result.line > position.line + 1 ||
-      (result.line === position.line + 1 && result.isFirstWordOfLine(vimState.document))
-    ) {
-      return position.getLineEnd();
-    }
-
-    if (result.isLineEnd(vimState.document)) {
-      return new Position(result.line, result.character + 1);
-    }
-
-    return result;
+    return endOfWordMotionForOperator(vimState.document, position, result);
   }
 }
 
@@ -1532,6 +1573,7 @@ export class MoveFullWordBegin extends BaseMovement {
     { stop: position }: ReadonlyCursor,
     vimState: VimState,
   ): Promise<Position> {
+    this.inclusive = false;
     if (
       !configuration.changeWordIncludesWhitespace &&
       vimState.recordedState.operator instanceof ChangeOperator
@@ -1539,6 +1581,7 @@ export class MoveFullWordBegin extends BaseMovement {
       // TODO use execForOperator? Or maybe dont?
 
       // See note for w
+      this.inclusive = true;
       return position
         .nextWordEnd(vimState.document, { wordType: WordType.Big, inclusive: true })
         .getRight();
@@ -1546,11 +1589,23 @@ export class MoveFullWordBegin extends BaseMovement {
       return position.nextWordStart(vimState.document, { wordType: WordType.Big });
     }
   }
+
+  public override async execActionForOperator(
+    cursor: ReadonlyCursor,
+    vimState: VimState,
+  ): Promise<Position> {
+    const result = await this.execAction(cursor, vimState);
+    if (TextEditor.getLineLength(cursor.stop.line) === 0) {
+      return result;
+    }
+    return endOfWordMotionForOperator(vimState.document, cursor.stop, result);
+  }
 }
 
 @RegisterAction
 class MoveWordEnd extends BaseMovement {
   keys = ['e'];
+  override inclusive = true;
 
   public override async execAction(
     { stop: position }: ReadonlyCursor,
@@ -1572,6 +1627,7 @@ class MoveWordEnd extends BaseMovement {
 @RegisterAction
 class MoveFullWordEnd extends BaseMovement {
   keys = ['E'];
+  override inclusive = true;
 
   public override async execAction(
     { stop: position }: ReadonlyCursor,
@@ -1591,6 +1647,7 @@ class MoveFullWordEnd extends BaseMovement {
 @RegisterAction
 class MoveLastWordEnd extends BaseMovement {
   keys = ['g', 'e'];
+  override inclusive = true;
 
   public override async execAction(
     { stop: position }: ReadonlyCursor,
@@ -1603,6 +1660,7 @@ class MoveLastWordEnd extends BaseMovement {
 @RegisterAction
 class MoveLastFullWordEnd extends BaseMovement {
   keys = ['g', 'E'];
+  override inclusive = true;
 
   public override async execAction(
     { stop: position }: ReadonlyCursor,
@@ -1690,7 +1748,7 @@ class MoveParagraphEnd extends BaseMovement {
   ): Promise<Position> {
     const paragraphEnd = getCurrentParagraphEnd(position);
 
-    if (vimState.recordedState.operator) {
+    if (vimState.recordedState.operator && vimState.recordedState.forcedMotion === undefined) {
       /**
        * With a count, later iterations start wherever the previous one stopped (see #4488), so
        * whether the operator is linewise depends on where the first iteration started.
@@ -1807,6 +1865,7 @@ class MovePreviousSectionEnd extends MoveSectionBoundary {
 @RegisterAction
 class MoveToMatchingBracket extends BaseMovement {
   keys = ['%'];
+  override inclusive = true;
   override isJump = true;
 
   public override async execAction(
@@ -1858,10 +1917,12 @@ class MoveToMatchingBracket extends BaseMovement {
     if (cursor.stop.isAfter(result)) {
       return {
         start: result,
-        stop: cursor.stop.getRight(),
+        stop: this.inclusive ? cursor.stop.getRight() : cursor.stop,
       };
     } else {
-      return result.getRight();
+      return !this.inclusive && vimState.recordedState.forcedMotion !== undefined
+        ? result
+        : result.getRight();
     }
   }
 
@@ -1873,6 +1934,7 @@ class MoveToMatchingBracket extends BaseMovement {
     // % has a special mode that lets you use it to jump to a percentage of the file
     // However, some other bracket motions inherit from this so only do this behavior for % explicitly
     if (Object.getPrototypeOf(this) === MoveToMatchingBracket.prototype) {
+      this.inclusive = count === 0;
       if (count === 0) {
         if (vimState.recordedState.operator) {
           return this.execActionForOperator(cursor, vimState);
@@ -2315,6 +2377,7 @@ export class MoveAroundBacktick extends MoveQuoteMatch {
 @RegisterAction
 class MoveToUnclosedRoundBracketBackward extends MoveToMatchingBracket {
   override keys = ['[', '('];
+  override inclusive = false;
 
   public override async execAction(
     cursor: ReadonlyCursor,
@@ -2333,6 +2396,7 @@ class MoveToUnclosedRoundBracketBackward extends MoveToMatchingBracket {
 @RegisterAction
 class MoveToUnclosedRoundBracketForward extends MoveToMatchingBracket {
   override keys = [']', ')'];
+  override inclusive = false;
 
   public override async execAction(
     cursor: ReadonlyCursor,
@@ -2346,9 +2410,10 @@ class MoveToUnclosedRoundBracketForward extends MoveToMatchingBracket {
     }
 
     if (
-      vimState.recordedState.operator instanceof ChangeOperator ||
-      vimState.recordedState.operator instanceof DeleteOperator ||
-      vimState.recordedState.operator instanceof YankOperator
+      vimState.recordedState.forcedMotion === undefined &&
+      (vimState.recordedState.operator instanceof ChangeOperator ||
+        vimState.recordedState.operator instanceof DeleteOperator ||
+        vimState.recordedState.operator instanceof YankOperator)
     ) {
       return result.getLeftThroughLineBreaks();
     }
@@ -2360,6 +2425,7 @@ class MoveToUnclosedRoundBracketForward extends MoveToMatchingBracket {
 @RegisterAction
 class MoveToUnclosedCurlyBracketBackward extends MoveToMatchingBracket {
   override keys = ['[', '{'];
+  override inclusive = false;
 
   public override async execAction(
     cursor: ReadonlyCursor,
@@ -2378,6 +2444,7 @@ class MoveToUnclosedCurlyBracketBackward extends MoveToMatchingBracket {
 @RegisterAction
 class MoveToUnclosedCurlyBracketForward extends MoveToMatchingBracket {
   override keys = [']', '}'];
+  override inclusive = false;
 
   public override async execAction(
     cursor: ReadonlyCursor,
@@ -2391,9 +2458,10 @@ class MoveToUnclosedCurlyBracketForward extends MoveToMatchingBracket {
     }
 
     if (
-      vimState.recordedState.operator instanceof ChangeOperator ||
-      vimState.recordedState.operator instanceof DeleteOperator ||
-      vimState.recordedState.operator instanceof YankOperator
+      vimState.recordedState.forcedMotion === undefined &&
+      (vimState.recordedState.operator instanceof ChangeOperator ||
+        vimState.recordedState.operator instanceof DeleteOperator ||
+        vimState.recordedState.operator instanceof YankOperator)
     ) {
       return result.getLeftThroughLineBreaks();
     }

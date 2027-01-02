@@ -14,6 +14,7 @@ import { bracketObjectsEnabled } from './targetsConfig';
  */
 function LastNextObject<T extends MoveInsideCharacter>(type: new () => T, which: 'l' | 'n') {
   abstract class NextHandlerClass extends BaseMovement {
+    override inclusive = true;
     public override readonly keys: readonly string[] | readonly string[][];
     override isJump = true;
 

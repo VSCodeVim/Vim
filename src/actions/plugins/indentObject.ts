@@ -1,6 +1,7 @@
 import { Position, TextDocument } from 'vscode';
 import { ReadonlyCursor } from '../../common/motion/cursor';
 import { Mode } from '../../mode/mode';
+import { RegisterMode } from '../../register/register';
 import { VimState } from '../../state/vimState';
 import { TextEditor } from '../../textEditor';
 import { TextObject } from '../../textobject/textobject';
@@ -65,7 +66,8 @@ abstract class IndentObjectMatch extends TextObject {
     if (
       endLineNumber === vimState.document.lineCount - 1 ||
       vimState.currentMode === Mode.Visual ||
-      vimState.currentMode === Mode.VisualLine
+      vimState.currentMode === Mode.VisualLine ||
+      vimState.recordedState.forcedMotion === RegisterMode.LineWise
     ) {
       endCharacter = TextEditor.getLineLength(endLineNumber);
     } else {

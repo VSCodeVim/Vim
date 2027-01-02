@@ -2,7 +2,7 @@ import type { Position } from 'vscode';
 import type { Cursor } from '../common/motion/cursor';
 import type { VimState } from '../state/vimState';
 
-export type ActionType = 'command' | 'motion' | 'operator' | 'number';
+export type ActionType = 'command' | 'motion' | 'operator' | 'number' | 'forcedMotion';
 
 export interface IBaseAction {
   readonly name: string | undefined;

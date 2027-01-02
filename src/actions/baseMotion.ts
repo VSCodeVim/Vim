@@ -68,6 +68,13 @@ export abstract class BaseMovement extends BaseAction {
    */
   isRepeat = false;
 
+  /**
+   * Whether an operator also acts on the character at the end of this movement, which is what Vim
+   * calls an inclusive motion. The movement itself still has to return the position after that
+   * character for operators.
+   */
+  inclusive = false;
+
   protected selectionType = SelectionType.Concatenating;
 
   constructor(keysPressed?: readonly string[], isRepeat?: boolean) {

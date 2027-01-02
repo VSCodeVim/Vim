@@ -25,6 +25,8 @@ interface IInputMethodSwitcher {
 }
 
 interface IBaseMovement {
+  readonly inclusive: boolean;
+
   execActionWithCount(
     cursor: ReadonlyCursor,
     vimState: VimState,
