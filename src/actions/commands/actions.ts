@@ -1047,6 +1047,12 @@ export class ActionOverrideCmdD extends BaseCommand {
   }
   override runsOnceForEachCountPrefix = true;
 
+  public override async execCount(vimState: VimState): Promise<void> {
+    await super.execCount(vimState);
+    // Visual mode keeps the recorded state, but the count belongs only to this selection command.
+    vimState.recordedState.count = 0;
+  }
+
   public override async exec(vimState: VimState): Promise<void> {
     await vscode.commands.executeCommand('editor.action.addSelectionToNextFindMatch');
     vimState.cursors.set(getCursorsAfterSync(vimState.editor));
