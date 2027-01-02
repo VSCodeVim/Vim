@@ -10,6 +10,7 @@ export class Notation {
     [/home/gi, 'Home'],
     [/end/gi, 'End'],
     [/insert/gi, 'Insert'],
+    [/\bf([1-9]|1\d|2[0-4])\b/gi, 'F$1'],
     [/<space>/gi, ' '],
     [/<cr>|<enter>|<return>/gi, '\n'],
   ];

@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import * as srcConfiguration from '../../src/configuration/configuration';
 import { IConfiguration } from '../../src/configuration/iconfiguration';
 import { Mode } from '../../src/mode/mode';
+import { VSCodeContext } from '../../src/util/vscodeContext';
 import { newTest } from '../testSimplifier';
 import { setupWorkspace } from './../testUtils';
 
@@ -73,5 +74,21 @@ suite('Configuration', () => {
     keysPressed: ' fes',
     end: ['[|]'],
     endMode: Mode.Visual,
+  });
+
+  test('function key contexts are enabled only when mapped or configured in handleKeys', async () => {
+    assert.strictEqual(VSCodeContext.get('vim.use<F1>'), false);
+    assert.strictEqual(VSCodeContext.get('vim.use<F13>'), false);
+
+    await setupWorkspace({
+      config: {
+        insertModeKeyBindings: [{ before: ['<F1>'], after: ['<Esc>'] }],
+        handleKeys: { '<F13>': true },
+      },
+    });
+
+    assert.strictEqual(VSCodeContext.get('vim.use<F1>'), true);
+    assert.strictEqual(VSCodeContext.get('vim.use<F13>'), true);
+    assert.strictEqual(VSCodeContext.get('vim.use<F2>'), false);
   });
 });

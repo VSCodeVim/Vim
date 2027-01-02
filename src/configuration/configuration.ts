@@ -137,6 +137,26 @@ class Configuration implements IConfiguration {
     return result;
   }
 
+  private static readonly functionKeyRegex = /^<F([1-9]|1\d|2[0-4])>$/;
+
+  private hasRemappingForKey(normalizedKey: string): boolean {
+    const maps = [
+      this.normalModeKeyBindingsMap,
+      this.insertModeKeyBindingsMap,
+      this.visualModeKeyBindingsMap,
+      this.commandLineModeKeyBindingsMap,
+      this.operatorPendingModeKeyBindingsMap,
+    ];
+    return maps.some((map) => {
+      for (const remapping of map.values()) {
+        if (remapping.before.includes(normalizedKey)) {
+          return true;
+        }
+      }
+      return false;
+    });
+  }
+
   private async loadNow(): Promise<ValidatorResults> {
     this._textwidth = undefined;
 
@@ -215,6 +235,9 @@ class Configuration implements IConfiguration {
         } else {
           useKey = false;
         }
+      } else if (Configuration.functionKeyRegex.test(boundKey.key)) {
+        // Only intercept F1-F24 when mapped in a mode keybinding or enabled via vim.handleKeys
+        useKey = this.hasRemappingForKey(boundKey.key);
       }
 
       void VSCodeContext.set(`vim.use${boundKey.key}`, useKey);

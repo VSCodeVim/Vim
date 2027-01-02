@@ -476,4 +476,6 @@ export interface IConfiguration {
   shell: string;
 
   langmap: string;
+
+  handleKeys: { [key: string]: boolean };
 }

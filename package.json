@@ -142,6 +142,126 @@
         "when": "editorTextFocus && vim.active && !inDebugRepl && !suggestWidgetVisible && !parameterHintsVisible"
       },
       {
+        "key": "f1",
+        "command": "extension.vim_f1",
+        "when": "editorTextFocus && vim.active && vim.use<F1> && !inDebugRepl"
+      },
+      {
+        "key": "f2",
+        "command": "extension.vim_f2",
+        "when": "editorTextFocus && vim.active && vim.use<F2> && !inDebugRepl"
+      },
+      {
+        "key": "f3",
+        "command": "extension.vim_f3",
+        "when": "editorTextFocus && vim.active && vim.use<F3> && !inDebugRepl"
+      },
+      {
+        "key": "f4",
+        "command": "extension.vim_f4",
+        "when": "editorTextFocus && vim.active && vim.use<F4> && !inDebugRepl"
+      },
+      {
+        "key": "f5",
+        "command": "extension.vim_f5",
+        "when": "editorTextFocus && vim.active && vim.use<F5> && !inDebugRepl"
+      },
+      {
+        "key": "f6",
+        "command": "extension.vim_f6",
+        "when": "editorTextFocus && vim.active && vim.use<F6> && !inDebugRepl"
+      },
+      {
+        "key": "f7",
+        "command": "extension.vim_f7",
+        "when": "editorTextFocus && vim.active && vim.use<F7> && !inDebugRepl"
+      },
+      {
+        "key": "f8",
+        "command": "extension.vim_f8",
+        "when": "editorTextFocus && vim.active && vim.use<F8> && !inDebugRepl"
+      },
+      {
+        "key": "f9",
+        "command": "extension.vim_f9",
+        "when": "editorTextFocus && vim.active && vim.use<F9> && !inDebugRepl"
+      },
+      {
+        "key": "f10",
+        "command": "extension.vim_f10",
+        "when": "editorTextFocus && vim.active && vim.use<F10> && !inDebugRepl"
+      },
+      {
+        "key": "f11",
+        "command": "extension.vim_f11",
+        "when": "editorTextFocus && vim.active && vim.use<F11> && !inDebugRepl"
+      },
+      {
+        "key": "f12",
+        "command": "extension.vim_f12",
+        "when": "editorTextFocus && vim.active && vim.use<F12> && !inDebugRepl"
+      },
+      {
+        "key": "f13",
+        "command": "extension.vim_f13",
+        "when": "editorTextFocus && vim.active && vim.use<F13> && !inDebugRepl"
+      },
+      {
+        "key": "f14",
+        "command": "extension.vim_f14",
+        "when": "editorTextFocus && vim.active && vim.use<F14> && !inDebugRepl"
+      },
+      {
+        "key": "f15",
+        "command": "extension.vim_f15",
+        "when": "editorTextFocus && vim.active && vim.use<F15> && !inDebugRepl"
+      },
+      {
+        "key": "f16",
+        "command": "extension.vim_f16",
+        "when": "editorTextFocus && vim.active && vim.use<F16> && !inDebugRepl"
+      },
+      {
+        "key": "f17",
+        "command": "extension.vim_f17",
+        "when": "editorTextFocus && vim.active && vim.use<F17> && !inDebugRepl"
+      },
+      {
+        "key": "f18",
+        "command": "extension.vim_f18",
+        "when": "editorTextFocus && vim.active && vim.use<F18> && !inDebugRepl"
+      },
+      {
+        "key": "f19",
+        "command": "extension.vim_f19",
+        "when": "editorTextFocus && vim.active && vim.use<F19> && !inDebugRepl"
+      },
+      {
+        "key": "f20",
+        "command": "extension.vim_f20",
+        "when": "editorTextFocus && vim.active && vim.use<F20> && !inDebugRepl"
+      },
+      {
+        "key": "f21",
+        "command": "extension.vim_f21",
+        "when": "editorTextFocus && vim.active && vim.use<F21> && !inDebugRepl"
+      },
+      {
+        "key": "f22",
+        "command": "extension.vim_f22",
+        "when": "editorTextFocus && vim.active && vim.use<F22> && !inDebugRepl"
+      },
+      {
+        "key": "f23",
+        "command": "extension.vim_f23",
+        "when": "editorTextFocus && vim.active && vim.use<F23> && !inDebugRepl"
+      },
+      {
+        "key": "f24",
+        "command": "extension.vim_f24",
+        "when": "editorTextFocus && vim.active && vim.use<F24> && !inDebugRepl"
+      },
+      {
         "key": "g g",
         "command": "list.focusFirst",
         "when": "listFocus && !inputFocus"
