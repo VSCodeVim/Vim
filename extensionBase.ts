@@ -56,15 +56,6 @@ export async function getAndUpdateModeHandler(
 
   previousActiveEditorUri = activeTextEditor.document.uri;
 
-  if (curHandler.focusChanged) {
-    curHandler.focusChanged = false;
-
-    if (previousActiveEditorUri) {
-      const prevHandler = ModeHandlerMap.get(previousActiveEditorUri);
-      prevHandler!.focusChanged = true;
-    }
-  }
-
   return curHandler;
 }
 
@@ -160,13 +151,19 @@ export async function activate(context: vscode.ExtensionContext, handleLocal: bo
       }
     }
 
-    const modeData = ModeHandlerMap.get(event.document.uri)?.vimState.modeData;
+    const mh = ModeHandlerMap.get(event.document.uri);
+    const modeData = mh?.vimState.modeData;
     // Change from VSCode editor should set document.isDirty to true but they initially don't!
     // There is a timing issue in VSCode codebase between when the isDirty flag is set and
     // when registered callbacks are fired. https://github.com/Microsoft/vscode/issues/11339
     if (modeData?.mode === Mode.Insert) {
       modeData.contentChanges.push(...event.contentChanges);
     }
+
+    // Let the history tracker know about native undo/redo so it can mirror them onto
+    // its own undo stack instead of recording them as new forward changes (see #2007).
+    // Anything else (including our own programmatic edits) carries no reason and is ignored.
+    mh?.vimState.historyTracker.noteNativeUndoRedo(event.reason);
   });
 
   registerEventListener(
@@ -282,11 +279,6 @@ export async function activate(context: vscode.ExtensionContext, handleLocal: bo
       // We may receive changes from other panels when, having selections in them containing the same file
       // and changing text before the selection in current panel.
       if (e.textEditor !== mh.vimState.editor) {
-        return;
-      }
-
-      if (mh.focusChanged) {
-        mh.focusChanged = false;
         return;
       }
 
