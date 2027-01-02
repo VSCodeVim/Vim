@@ -1,8 +1,16 @@
 import { Position, Selection, TextDocument } from 'vscode';
 
+/**
+ * A cursor that can't be moved, for code that only computes where a cursor should go, such as
+ * motions.
+ */
+export type ReadonlyCursor = Readonly<Omit<Cursor, 'moveTo'>>;
+
 export class Cursor {
-  public readonly start: Position;
-  public readonly stop: Position;
+  /** The anchor: the end of the selection that stays put. */
+  public start: Position;
+  /** The active end: where the cursor is drawn. */
+  public stop: Position;
 
   constructor(start: Position, stop: Position) {
     this.start = start;
@@ -20,11 +28,23 @@ export class Cursor {
     return new Cursor(sel.anchor, sel.active);
   }
 
+  /**
+   * Moves both ends of this cursor to `position`, leaving nothing selected.
+   */
+  public moveTo(position: Position): void {
+    this.start = position;
+    this.stop = position;
+  }
+
+  public clone(): Cursor {
+    return new Cursor(this.start, this.stop);
+  }
+
   public isValid(document: TextDocument) {
     return this.start.isValid(document) && this.stop.isValid(document);
   }
 
-  public equals(other: Cursor): boolean {
+  public equals(other: ReadonlyCursor): boolean {
     return this.start.isEqual(other.start) && this.stop.isEqual(other.stop);
   }
 

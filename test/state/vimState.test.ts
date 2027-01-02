@@ -18,7 +18,7 @@ suite('VimState', () => {
     ];
 
     // test
-    vimState.cursors = initialCursors;
+    vimState.cursors.set(initialCursors);
 
     // assert
     assert.strictEqual(vimState.cursors.length, 1);
@@ -36,7 +36,7 @@ suite('VimState', () => {
     ];
 
     // test
-    vimState.cursors = initialCursors;
+    vimState.cursors.set(initialCursors);
 
     // assert
     assert.strictEqual(vimState.cursors.length, 2);

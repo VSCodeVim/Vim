@@ -1,6 +1,6 @@
 import path from 'path';
 import { doesFileExist } from 'platform/fs';
-import { Position, Range, Uri, window, workspace } from 'vscode';
+import { Range, Uri, window, workspace } from 'vscode';
 import { FileCommand } from '../../cmd_line/commands/file';
 import { VimError } from '../../error';
 import { Mode } from '../../mode/mode';
@@ -21,8 +21,8 @@ class ShowFileInfo extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
-    reportFileInfo(position, vimState);
+  public override async exec(vimState: VimState): Promise<void> {
+    reportFileInfo(vimState.cursor.stop, vimState);
   }
 }
 
@@ -35,7 +35,7 @@ class GoToAlternateFile extends BaseCommand {
     return false;
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     const altFile = await Register.get('#');
     if (altFile?.text instanceof RecordedState) {
       throw new Error(`# register unexpectedly contained a RecordedState`);
@@ -64,14 +64,19 @@ class OpenFile extends BaseCommand {
   keys = ['g', 'f'];
   override isJump = true;
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     let fullFilePath: string;
     if (vimState.currentMode === Mode.Visual) {
       fullFilePath = vimState.document.getText(vimState.editor.selection);
     } else {
       const range = new Range(
-        position.prevWordStart(vimState.document, { wordType: WordType.FileName, inclusive: true }),
-        position.nextWordStart(vimState.document, { wordType: WordType.FileName }),
+        vimState.cursor.stop.prevWordStart(vimState.document, {
+          wordType: WordType.FileName,
+          inclusive: true,
+        }),
+        vimState.cursor.stop.nextWordStart(vimState.document, {
+          wordType: WordType.FileName,
+        }),
       );
 
       fullFilePath = vimState.document.getText(range).trim();

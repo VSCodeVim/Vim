@@ -120,6 +120,44 @@ suite('Multicursor', () => {
     });
   });
 
+  suite('Operators', () => {
+    newTest({
+      title: 'y moves each cursor to the start of its own yanked text',
+      start: ['foo b|ar', 'foo ba|r'],
+      keysPressed: 'yb',
+      end: ['foo |bar', 'foo |bar'],
+    });
+
+    newTest({
+      title: 'gr with an empty register keeps every cursor',
+      config: { replaceWithRegister: true },
+      start: ['f|oo', 'b|ar'],
+      keysPressed: 'grr',
+      end: ['f|oo', 'b|ar'],
+    });
+
+    newTest({
+      title: 'V> indents each line once',
+      start: ['|a', '|b'],
+      keysPressed: 'V>',
+      end: ['  |a', '  |b'],
+    });
+
+    newTest({
+      title: 'v> indents each line once',
+      start: ['|ab', '|cd'],
+      keysPressed: 'vl>',
+      end: ['  |ab', '  |cd'],
+    });
+
+    newTest({
+      title: 'V< outdents each line once',
+      start: ['    |a', '    |b'],
+      keysPressed: 'V<',
+      end: ['  |a', '  |b'],
+    });
+  });
+
   suite('Replace', () => {
     newTest({
       title: 'r (Normal mode)',

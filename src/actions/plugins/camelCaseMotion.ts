@@ -1,4 +1,5 @@
 import { Position } from 'vscode';
+import { ReadonlyCursor } from '../../common/motion/cursor';
 import { configuration } from '../../configuration/configuration';
 import { Mode } from '../../mode/mode';
 import { VimState } from '../../state/vimState';
@@ -9,22 +10,14 @@ import { BaseMovement, IMovement } from '../baseMotion';
 import { ChangeOperator } from '../operator';
 
 abstract class CamelCaseBaseMovement extends BaseMovement {
-  public override doesActionApply(vimState: VimState, keysPressed: string[]) {
-    return configuration.camelCaseMotion.enable && super.doesActionApply(vimState, keysPressed);
-  }
-
-  public override couldActionApply(vimState: VimState, keysPressed: string[]) {
-    return configuration.camelCaseMotion.enable && super.couldActionApply(vimState, keysPressed);
+  protected override isEnabled(): boolean {
+    return configuration.camelCaseMotion.enable;
   }
 }
 
 abstract class CamelCaseTextObjectMovement extends TextObject {
-  public override doesActionApply(vimState: VimState, keysPressed: string[]) {
-    return configuration.camelCaseMotion.enable && super.doesActionApply(vimState, keysPressed);
-  }
-
-  public override couldActionApply(vimState: VimState, keysPressed: string[]) {
-    return configuration.camelCaseMotion.enable && super.couldActionApply(vimState, keysPressed);
+  protected override isEnabled(): boolean {
+    return configuration.camelCaseMotion.enable;
   }
 }
 
@@ -33,7 +26,10 @@ abstract class CamelCaseTextObjectMovement extends TextObject {
 class MoveCamelCaseWordBegin extends CamelCaseBaseMovement {
   keys = ['<leader>', 'w'];
 
-  public override async execAction(position: Position, vimState: VimState): Promise<Position> {
+  public override async execAction(
+    { stop: position }: ReadonlyCursor,
+    vimState: VimState,
+  ): Promise<Position> {
     if (
       !configuration.changeWordIncludesWhitespace &&
       vimState.recordedState.operator instanceof ChangeOperator
@@ -53,12 +49,15 @@ class MoveCamelCaseWordBegin extends CamelCaseBaseMovement {
 class MoveCamelCaseWordEnd extends CamelCaseBaseMovement {
   keys = ['<leader>', 'e'];
 
-  public override async execAction(position: Position, vimState: VimState): Promise<Position> {
+  public override async execAction(
+    { stop: position }: ReadonlyCursor,
+    vimState: VimState,
+  ): Promise<Position> {
     return position.nextWordEnd(vimState.document, { wordType: WordType.CamelCase });
   }
 
   public override async execActionForOperator(
-    position: Position,
+    { stop: position }: ReadonlyCursor,
     vimState: VimState,
   ): Promise<Position> {
     const end = position.nextWordEnd(vimState.document, { wordType: WordType.CamelCase });
@@ -72,7 +71,10 @@ class MoveCamelCaseWordEnd extends CamelCaseBaseMovement {
 class MoveBeginningCamelCaseWord extends CamelCaseBaseMovement {
   keys = ['<leader>', 'b'];
 
-  public override async execAction(position: Position, vimState: VimState): Promise<Position> {
+  public override async execAction(
+    { stop: position }: ReadonlyCursor,
+    vimState: VimState,
+  ): Promise<Position> {
     return position.prevWordStart(vimState.document, { wordType: WordType.CamelCase });
   }
 }
@@ -83,7 +85,8 @@ class SelectInnerCamelCaseWord extends CamelCaseTextObjectMovement {
   override modes = [Mode.Normal, Mode.Visual];
   keys = ['i', '<leader>', 'w'];
 
-  public async execAction(position: Position, vimState: VimState): Promise<IMovement> {
+  public async execAction(cursor: ReadonlyCursor, vimState: VimState): Promise<IMovement> {
+    const position = cursor.stop;
     let start: Position;
     let stop: Position;
     const currentChar = vimState.document.lineAt(position).text[position.character];
@@ -104,13 +107,10 @@ class SelectInnerCamelCaseWord extends CamelCaseTextObjectMovement {
       });
     }
 
-    if (
-      vimState.currentMode === Mode.Visual &&
-      !vimState.cursorStopPosition.isEqual(vimState.cursorStartPosition)
-    ) {
-      start = vimState.cursorStartPosition;
+    if (vimState.currentMode === Mode.Visual && !cursor.stop.isEqual(cursor.start)) {
+      start = cursor.start;
 
-      if (vimState.cursorStopPosition.isBefore(vimState.cursorStartPosition)) {
+      if (cursor.stop.isBefore(cursor.start)) {
         // If current cursor postion is before cursor start position, we are selecting words in reverser order.
         if (/\s/.test(currentChar)) {
           stop = position

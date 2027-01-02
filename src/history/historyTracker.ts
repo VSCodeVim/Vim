@@ -13,7 +13,7 @@ import * as DiffMatchPatch from 'diff-match-patch';
 import * as vscode from 'vscode';
 
 import { Position } from 'vscode';
-import { Cursor } from '../common/motion/cursor';
+import { Cursor, ReadonlyCursor } from '../common/motion/cursor';
 import { earlierOf } from '../common/motion/position';
 import { VimError } from '../error';
 import { Jump } from '../jumps/jump';
@@ -139,7 +139,7 @@ class HistoryStep {
    * The cursor position at the start of this history step.
    * Restored by `u`.
    */
-  public cursorsAtStart: readonly Cursor[] | undefined;
+  public cursorsAtStart: readonly ReadonlyCursor[] | undefined;
 
   /**
    * The position of every mark at the start of this history step.
@@ -386,7 +386,7 @@ class ChangeList {
 }
 
 export class HistoryTracker {
-  private nextStepCursorsAtStart: readonly Cursor[] | undefined;
+  private nextStepCursorsAtStart: readonly ReadonlyCursor[] | undefined;
 
   private readonly undoStack = new UndoStack();
 
@@ -753,7 +753,7 @@ export class HistoryTracker {
    * Sets where undoing the next step puts the cursors, instead of where they were when the command
    * that makes the step started. Has no effect if the next step's cursors are already set.
    */
-  public setUndoCursors(cursors: readonly Cursor[]): void {
+  public setUndoCursors(cursors: readonly ReadonlyCursor[]): void {
     this.nextStepCursorsAtStart ??= cursors;
   }
 
@@ -830,7 +830,7 @@ export class HistoryTracker {
       return Cursor.atPosition(earlierOf(c.start, c.stop));
     });
     if (newCursors) {
-      this.vimState.cursors = newCursors;
+      this.vimState.cursors.set(newCursors);
     }
   }
 
@@ -863,7 +863,7 @@ export class HistoryTracker {
       return Cursor.atPosition(earlierOf(c.start, c.stop));
     });
     if (newCursors) {
-      this.vimState.cursors = newCursors;
+      this.vimState.cursors.set(newCursors);
     }
   }
 
@@ -956,7 +956,7 @@ export class HistoryTracker {
      * the cursor position is based on the start of the last change that is undone.
      */
     if (lastChange) {
-      this.vimState.cursors = [Cursor.atPosition(lastChange.start)];
+      this.vimState.cursors.collapseTo(lastChange.start);
     }
   }
 

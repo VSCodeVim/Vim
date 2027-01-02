@@ -1,4 +1,5 @@
 import { Position } from 'vscode';
+import { ReadonlyCursor } from '../../common/motion/cursor';
 import { VimState } from '../../state/vimState';
 import { BaseMovement, IMovement } from '../baseMotion';
 import { configuration } from './../../configuration/configuration';
@@ -12,18 +13,13 @@ export class SneakForward extends BaseMovement {
   ];
   override isJump = true;
 
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
+  protected override isEnabled(vimState: VimState, keysPressed: readonly string[]): boolean {
     const startingLetter = vimState.recordedState.operator === undefined ? 's' : 'z';
-
-    return (
-      configuration.sneak &&
-      super.couldActionApply(vimState, keysPressed) &&
-      keysPressed[0] === startingLetter
-    );
+    return configuration.sneak && keysPressed[0] === startingLetter;
   }
 
   public override async execAction(
-    position: Position,
+    { stop: position }: ReadonlyCursor,
     vimState: VimState,
   ): Promise<Position | IMovement> {
     if (!this.isRepeat) {
@@ -76,18 +72,13 @@ export class SneakBackward extends BaseMovement {
   ];
   override isJump = true;
 
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
+  protected override isEnabled(vimState: VimState, keysPressed: readonly string[]): boolean {
     const startingLetter = vimState.recordedState.operator === undefined ? 'S' : 'Z';
-
-    return (
-      configuration.sneak &&
-      super.couldActionApply(vimState, keysPressed) &&
-      keysPressed[0] === startingLetter
-    );
+    return configuration.sneak && keysPressed[0] === startingLetter;
   }
 
   public override async execAction(
-    position: Position,
+    { stop: position }: ReadonlyCursor,
     vimState: VimState,
   ): Promise<Position | IMovement> {
     if (!this.isRepeat) {

@@ -1,4 +1,5 @@
 import { Position, TextDocument } from 'vscode';
+import { ReadonlyCursor } from '../../common/motion/cursor';
 import { Mode } from '../../mode/mode';
 import { VimState } from '../../state/vimState';
 import { TextEditor } from '../../textEditor';
@@ -11,7 +12,10 @@ abstract class IndentObjectMatch extends TextObject {
   protected includeLineAbove = false;
   protected includeLineBelow = false;
 
-  public async execAction(position: Position, vimState: VimState): Promise<IMovement> {
+  public async execAction(
+    { stop: position }: ReadonlyCursor,
+    vimState: VimState,
+  ): Promise<IMovement> {
     const isChangeOperator = vimState.recordedState.operator instanceof ChangeOperator;
     const firstValidLineNumber = IndentObjectMatch.findFirstValidLine(vimState.document, position);
     const firstValidLine = vimState.document.lineAt(firstValidLineNumber);
@@ -75,10 +79,10 @@ abstract class IndentObjectMatch extends TextObject {
   }
 
   public override async execActionForOperator(
-    position: Position,
+    cursor: ReadonlyCursor,
     vimState: VimState,
   ): Promise<IMovement> {
-    return this.execAction(position, vimState);
+    return this.execAction(cursor, vimState);
   }
 
   /**

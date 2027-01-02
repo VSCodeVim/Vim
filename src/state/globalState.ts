@@ -35,6 +35,12 @@ class GlobalState {
    * Used internally for nohl.
    */
   public hl = true;
+
+  /**
+   * The input method `autoSwitchInputMethod` saved on leaving Insert mode, to restore on entering it.
+   * The input method belongs to the OS, not an editor, so every editor resumes the same one.
+   */
+  public savedInputMethod = '';
 }
 
 export const globalState = new GlobalState();

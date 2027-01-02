@@ -43,14 +43,14 @@ export class DocumentContentChangeAction extends BaseCommand {
     };
   }
 
-  public override async exec(position: Position, vimState: VimState): Promise<void> {
+  public override async exec(vimState: VimState): Promise<void> {
     if (this.contentChanges.length === 0) {
       return;
     }
 
     let originalLeftBoundary = this.cursorStart;
 
-    let rightBoundary: Position = position;
+    let rightBoundary: Position = vimState.cursor.stop;
     for (const change of this.contentChanges) {
       if (change.range.start.line < originalLeftBoundary.line) {
         // This change should be ignored
@@ -62,15 +62,15 @@ export class DocumentContentChangeAction extends BaseCommand {
         continue;
       }
 
-      // Translates diffPos from a position relative to originalLeftBoundary to one relative to position
+      // Translates diffPos from a position relative to originalLeftBoundary to one relative to the cursor
       const translate = (diffPos: Position): Position => {
         const lineOffset = diffPos.line - originalLeftBoundary.line;
         const char =
           lineOffset === 0
-            ? position.character + diffPos.character - originalLeftBoundary.character
+            ? vimState.cursor.stop.character + diffPos.character - originalLeftBoundary.character
             : diffPos.character;
         // TODO: Should we document.validate() this position?
-        return new Position(Math.max(position.line + lineOffset, 0), Math.max(char, 0));
+        return new Position(Math.max(vimState.cursor.stop.line + lineOffset, 0), Math.max(char, 0));
       };
 
       const replaceRange = new vscode.Range(

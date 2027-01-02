@@ -1,8 +1,8 @@
-import { Position } from 'vscode';
+import { Cursor, ReadonlyCursor } from '../../../common/motion/cursor';
 import { isVisualMode } from '../../../mode/mode';
 import { VimState } from '../../../state/vimState';
 import { Logger } from '../../../util/logger';
-import { BaseMovement, failedMovement, IMovement } from '../../baseMotion';
+import { BaseMovement, failedMovement, IMovement, Iteration } from '../../baseMotion';
 import { MoveInsideCharacter } from '../../motion';
 import { searchPosition } from './searchUtils';
 import { bracketObjectsEnabled } from './targetsConfig';
@@ -25,8 +25,8 @@ function LastNextObject<T extends MoveInsideCharacter>(type: new () => T, which:
     // this is just to make sure we won't register anything that we can't handle. see constructor.
     readonly valid: boolean;
 
-    public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
-      return this.valid && bracketObjectsEnabled() && super.doesActionApply(vimState, keysPressed);
+    protected override isEnabled(): boolean {
+      return this.valid && bracketObjectsEnabled();
     }
 
     constructor() {
@@ -78,26 +78,23 @@ function LastNextObject<T extends MoveInsideCharacter>(type: new () => T, which:
     }
 
     public override async execAction(
-      position: Position,
+      cursor: ReadonlyCursor,
       vimState: VimState,
-      firstIteration: boolean,
-      lastIteration: boolean,
+      iteration?: Iteration,
     ): Promise<IMovement> {
+      const position = cursor.stop;
       const maybePosition = searchPosition(this.charToFind, vimState.document, position, {
         direction: which === 'l' ? '<' : '>',
         includeCursor: false,
         throughLineBreaks: true,
       });
       if (maybePosition === undefined) {
-        return failedMovement(vimState);
+        return failedMovement(cursor);
       }
-      vimState.cursorStartPosition = maybePosition;
-      vimState.cursorStopPosition = maybePosition;
       const movement = await this.actual.execAction(
-        maybePosition,
+        Cursor.atPosition(maybePosition),
         vimState,
-        firstIteration,
-        lastIteration,
+        iteration,
       );
       if (movement.failed) {
         return movement;
@@ -113,8 +110,6 @@ function LastNextObject<T extends MoveInsideCharacter>(type: new () => T, which:
         }
       }
 
-      vimState.cursorStartPosition = start;
-      vimState.cursorStopPosition = stop;
       return movement;
     }
   }
