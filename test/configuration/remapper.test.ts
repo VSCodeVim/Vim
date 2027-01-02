@@ -1,4 +1,6 @@
+import FakeTimers from '@sinonjs/fake-timers';
 import { strict as assert } from 'assert';
+import * as sinon from 'sinon';
 import * as vscode from 'vscode';
 
 import { getAndUpdateModeHandler } from '../../extension';
@@ -9,6 +11,7 @@ import { ModeHandler } from '../../src/mode/modeHandler';
 import { IRegisterContent, Register } from '../../src/register/register';
 import { VimState } from '../../src/state/vimState';
 import { StatusBar } from '../../src/statusBar';
+import { timers } from '../../src/util/timers';
 import { newTest } from '../testSimplifier';
 import { assertEqualLines, setupWorkspace } from '../testUtils';
 
@@ -537,5 +540,61 @@ suite('Remapper', () => {
       { title: "'b' waits for another key", keysPressed: 'b' },
       { title: "'bb' runs 'dd' without waiting", keysPressed: 'b', end: ['|biz'] },
     ],
+  });
+
+  suite('remap timeout', () => {
+    /**
+     * Presses the keys and returns the delay of each remap timeout started. The timeouts never
+     * fire, so the keys of a potential remap stay buffered.
+     */
+    const getRemapTimeouts = async (keys: string[]): Promise<number[]> => {
+      const delays: number[] = [];
+      const clock = FakeTimers.createClock();
+      const sandbox = sinon.createSandbox();
+      sandbox.replace(timers, 'setTimeout', (callback, ms) => {
+        delays.push(ms);
+        return clock.setTimeout(callback, ms) as never;
+      });
+      sandbox.replace(timers, 'clearTimeout', (handle) => clock.clearTimeout(handle as never));
+      try {
+        for (const key of keys) {
+          await modeHandler.handleKeyEvent(key);
+        }
+      } finally {
+        sandbox.restore();
+      }
+      return delays;
+    };
+
+    const setupWithTimeouts = async (config: { timeout: number; insertModeTimeout?: number }) => {
+      await setupWorkspace({
+        config: {
+          ...config,
+          insertModeKeyBindings: [{ before: ['j', 'k'], after: ['<Esc>'] }],
+          normalModeKeyBindings: [{ before: ['e', 'e'], after: ['$'] }],
+        },
+      });
+      modeHandler = (await getAndUpdateModeHandler())!;
+    };
+
+    test('insertModeTimeout is used in Insert mode', async () => {
+      await setupWithTimeouts({ timeout: 1000, insertModeTimeout: 200 });
+      assert.deepStrictEqual(await getRemapTimeouts(['i', 'j']), [200]);
+    });
+
+    test('insertModeTimeout is used in Replace mode', async () => {
+      await setupWithTimeouts({ timeout: 1000, insertModeTimeout: 200 });
+      assert.deepStrictEqual(await getRemapTimeouts(['R', 'j']), [200]);
+    });
+
+    test('insertModeTimeout is not used in Normal mode', async () => {
+      await setupWithTimeouts({ timeout: 1000, insertModeTimeout: 200 });
+      assert.deepStrictEqual(await getRemapTimeouts(['e']), [1000]);
+    });
+
+    test('timeout is used in Insert mode when insertModeTimeout is not set', async () => {
+      await setupWithTimeouts({ timeout: 500 });
+      assert.deepStrictEqual(await getRemapTimeouts(['i', 'j']), [500]);
+    });
   });
 });
