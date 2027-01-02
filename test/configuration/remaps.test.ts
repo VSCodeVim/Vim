@@ -988,4 +988,23 @@ suite('Remaps', () => {
     keysPressed: 'aii<Esc>l',
     end: ['t|est'],
   });
+
+  newTest({
+    title: 'Later .vimrc remapping overrides earlier one with the same keys',
+    remaps: ['nmap ss w', 'nmap ss b'],
+    start: ['one |two three'],
+    keysPressed: 'ss',
+    end: ['|one two three'],
+  });
+
+  newTest({
+    title: 'settings.json remapping is not overridden by .vimrc remapping',
+    config: {
+      normalModeKeyBindings: [{ before: ['s', 's'], after: ['w'] }],
+    },
+    remaps: ['nmap ss b'],
+    start: ['one |two three'],
+    keysPressed: 'ss',
+    end: ['one two |three'],
+  });
 });
