@@ -1094,27 +1094,48 @@ class MoveScreenNonBlank extends MoveByScreenLine {
 class MoveScreenLineEnd extends MoveByScreenLine {
   keys = ['g', '$'];
   movementType: CursorMovePosition = 'wrappedLineEnd';
-}
-
-@RegisterAction
-class MoveScreenLineEndNonBlank extends MoveByScreenLine {
-  keys = ['g', '_'];
-  movementType: CursorMovePosition = 'wrappedLineLastNonWhitespaceCharacter';
 
   public override async execActionWithCount(
     cursor: ReadonlyCursor,
     vimState: VimState,
     count: number,
   ): Promise<Position | IMovement> {
-    count ||= 1;
-    const pos = await super.execActionWithCount(cursor, vimState, count);
-
-    // If in visual, return a selection
-    if (pos instanceof Position) {
-      return pos.getDown(count - 1);
-    } else {
-      return { start: pos.start, stop: pos.stop.getDown(count - 1).getLeftThroughLineBreaks() };
+    const result = await super.execActionWithCount(cursor, vimState, count);
+    if (vimState.recordedState.operator) {
+      return result;
     }
+
+    // VS Code moves after the last character of the screen line. If the line wraps there, that's
+    // the first character of the next screen line.
+    const onLastChar = (pos: Position) => (pos.isLineEnd(vimState.document) ? pos : pos.getLeft());
+    return result instanceof Position
+      ? onLastChar(result)
+      : { ...result, stop: onLastChar(result.stop) };
+  }
+}
+
+@RegisterAction
+class MoveLastNonBlank extends CountedMovement {
+  keys = ['g', '_'];
+
+  public override async execActionWithCount(
+    { stop: position }: ReadonlyCursor,
+    vimState: VimState,
+    count: number,
+  ): Promise<Position | IMovement> {
+    const { lineNumber, text } = vimState.document.lineAt(position.getDown(Math.max(count - 1, 0)));
+    const lastNonBlank = new Position(
+      lineNumber,
+      Math.max(text.replace(/[ \t]+$/, '').length - 1, 0),
+    );
+
+    if (!vimState.recordedState.operator) {
+      return lastNonBlank;
+    }
+    // Operators include the character at both ends
+    return lastNonBlank.isBefore(position)
+      ? { start: position.getRight(), stop: lastNonBlank }
+      : lastNonBlank.getRight();
   }
 }
 
