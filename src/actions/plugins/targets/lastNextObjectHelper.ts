@@ -2,7 +2,7 @@ import { Cursor, ReadonlyCursor } from '../../../common/motion/cursor';
 import { isVisualMode } from '../../../mode/mode';
 import { VimState } from '../../../state/vimState';
 import { Logger } from '../../../util/logger';
-import { BaseMovement, failedMovement, IMovement } from '../../baseMotion';
+import { BaseMovement, failedMovement, IMovement, Iteration } from '../../baseMotion';
 import { MoveInsideCharacter } from '../../motion';
 import { searchPosition } from './searchUtils';
 import { bracketObjectsEnabled } from './targetsConfig';
@@ -80,8 +80,7 @@ function LastNextObject<T extends MoveInsideCharacter>(type: new () => T, which:
     public override async execAction(
       cursor: ReadonlyCursor,
       vimState: VimState,
-      firstIteration: boolean,
-      lastIteration: boolean,
+      iteration?: Iteration,
     ): Promise<IMovement> {
       const position = cursor.stop;
       const maybePosition = searchPosition(this.charToFind, vimState.document, position, {
@@ -95,8 +94,7 @@ function LastNextObject<T extends MoveInsideCharacter>(type: new () => T, which:
       const movement = await this.actual.execAction(
         Cursor.atPosition(maybePosition),
         vimState,
-        firstIteration,
-        lastIteration,
+        iteration,
       );
       if (movement.failed) {
         return movement;

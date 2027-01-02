@@ -566,7 +566,7 @@ function overrideCommand(
 export function registerCommand(
   context: vscode.ExtensionContext,
   command: string,
-  callback: (...args: any[]) => any,
+  callback: (...args: any[]) => unknown,
   requiresActiveEditor: boolean = true,
 ) {
   const disposable = vscode.commands.registerCommand(command, async (args) => {
@@ -574,7 +574,7 @@ export function registerCommand(
       return;
     }
 
-    callback(args);
+    return callback(args);
   });
   context.subscriptions.push(disposable);
 }

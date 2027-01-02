@@ -1,6 +1,6 @@
 import { Position } from 'vscode';
 import { RegisterAction } from '../actions/base';
-import { BaseMovement, IMovement } from '../actions/baseMotion';
+import { BaseMovement, IMovement, Iteration } from '../actions/baseMotion';
 import {
   ExpandingSelection,
   MoveAroundBacktick,
@@ -186,8 +186,7 @@ export class SelectAnExpandingBlock extends ExpandingSelection {
   public override async execAction(
     cursor: ReadonlyCursor,
     vimState: VimState,
-    firstIteration: boolean,
-    lastIteration: boolean,
+    iteration?: Iteration,
   ): Promise<IMovement> {
     const blocks = [
       new MoveAroundDoubleQuotes(),
@@ -202,7 +201,7 @@ export class SelectAnExpandingBlock extends ExpandingSelection {
     // a deep copy of vimState could work here but may be expensive
     let ranges: IMovement[] = [];
     for (const block of blocks) {
-      ranges.push(await block.execAction(cursor, vimState, firstIteration, lastIteration));
+      ranges.push(await block.execAction(cursor, vimState, iteration));
     }
 
     ranges = ranges.filter((range) => {

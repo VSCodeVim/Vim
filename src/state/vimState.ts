@@ -11,6 +11,7 @@ import { Cursors } from '../common/motion/cursors';
 import { configuration } from '../configuration/configuration';
 import { DotCommandStatus, Mode, NormalCommandState } from '../mode/mode';
 import { ModeData } from '../mode/modeData';
+import { ViewChange } from '../textEditor';
 import { Logger } from '../util/logger';
 import { SearchDirection } from '../vimscript/pattern';
 import { HistoryTracker } from './../history/historyTracker';
@@ -307,9 +308,4 @@ export class VimState implements vscode.Disposable {
   dispose() {
     this.nvim?.dispose();
   }
-}
-
-export interface ViewChange {
-  command: string;
-  args: any;
 }

@@ -22,7 +22,7 @@ export abstract class BaseOperator extends BaseAction {
   }
   override createsUndoPoint = true;
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
+  public override doesActionApply(vimState: VimState, keysPressed: readonly string[]): boolean {
     return (
       this.doesRepeatedOperatorApply(vimState, keysPressed) ||
       (super.doesActionApply(vimState, keysPressed) &&
@@ -30,7 +30,7 @@ export abstract class BaseOperator extends BaseAction {
     );
   }
 
-  public override couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
+  public override couldActionApply(vimState: VimState, keysPressed: readonly string[]): boolean {
     return (
       super.couldActionApply(vimState, keysPressed) && vimState.recordedState.operator === undefined
     );
@@ -39,7 +39,7 @@ export abstract class BaseOperator extends BaseAction {
   /**
    * Is this the second key of a doubled operator that acts on lines, like the second `d` of `dd`?
    */
-  private doesRepeatedOperatorApply(vimState: VimState, keysPressed: string[]): boolean {
+  private doesRepeatedOperatorApply(vimState: VimState, keysPressed: readonly string[]): boolean {
     const nonCountActions = vimState.recordedState.actionsRun.filter((x) => x.name !== 'cmd_num');
     const prevAction = nonCountActions.at(-1);
     return (
@@ -468,7 +468,7 @@ class ToggleCaseOperator extends ChangeCaseOperator {
     return newText;
   }
 
-  public override doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
+  public override doesActionApply(vimState: VimState, keysPressed: readonly string[]): boolean {
     if (isVisualMode(vimState.currentMode)) {
       return super.doesActionApply(vimState, keysPressed);
     }

@@ -662,7 +662,7 @@ async function runSteps(testObj: TestObject): Promise<ModeHandler> {
   // The fake clock's timer IDs have a different type, but the code only passes them back to
   // `clearTimeout`
   sandbox.replace(timers, 'setTimeout', (callback, ms) => clock.setTimeout(callback, ms) as never);
-  sandbox.replace(timers, 'clearTimeout', (handle) => clock.clearTimeout(handle as never));
+  sandbox.replace(timers, 'clearTimeout', (handle) => clock.clearTimeout(handle));
   /** Fires the pending remap timeout, and any it leads to, and waits for what they start */
   const fireTimeouts = async () => {
     do {

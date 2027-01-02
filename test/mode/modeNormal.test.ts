@@ -1408,6 +1408,13 @@ suite('Mode Normal', () => {
   });
 
   newTest({
+    title: 'Can handle } with operator and count, with several cursors',
+    start: ['f|oo', '', 'bar', '', 'fun', '---', 'g|oo', '', 'baz', '', 'gun'],
+    keysPressed: 'd2}',
+    end: ['|f', '', 'fun', '---', '|g', '', 'gun'],
+  });
+
+  newTest({
     title: 'Can handle dip',
     start: ['foo', '', 'bar baz', 'bar |baz', '', 'fun'],
     keysPressed: 'dip',

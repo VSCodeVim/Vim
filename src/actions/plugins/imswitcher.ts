@@ -1,6 +1,7 @@
 import { exec } from 'child_process';
 import { configuration } from '../../configuration/configuration';
 import { Mode } from '../../mode/mode';
+import { globalState } from '../../state/globalState';
 import { Logger } from '../../util/logger';
 
 /**
@@ -27,7 +28,6 @@ function executeShell(cmd: string): Promise<string> {
  */
 export class InputMethodSwitcher {
   private execute: (cmd: string) => Promise<string>;
-  private savedIMKey = '';
 
   constructor(execute: (cmd: string) => Promise<string> = executeShell) {
     this.execute = execute;
@@ -55,22 +55,22 @@ export class InputMethodSwitcher {
     try {
       const insertIMKey = await this.execute(obtainIMCmd);
       if (insertIMKey !== undefined) {
-        this.savedIMKey = insertIMKey.trim();
+        globalState.savedInputMethod = insertIMKey.trim();
       }
     } catch (e) {
       Logger.error(`Error switching to default IM. err=${e}`);
     }
 
     const defaultIMKey = configuration.autoSwitchInputMethod.defaultIM;
-    if (defaultIMKey !== this.savedIMKey) {
+    if (defaultIMKey !== globalState.savedInputMethod) {
       await this.switchToIM(defaultIMKey);
     }
   }
 
   // resume origin inputmethod
   private async resumeIM() {
-    if (this.savedIMKey !== configuration.autoSwitchInputMethod.defaultIM) {
-      await this.switchToIM(this.savedIMKey);
+    if (globalState.savedInputMethod !== configuration.autoSwitchInputMethod.defaultIM) {
+      await this.switchToIM(globalState.savedInputMethod);
     }
   }
 

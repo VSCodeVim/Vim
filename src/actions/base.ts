@@ -54,7 +54,7 @@ export abstract class BaseAction implements IBaseAction {
   /**
    * Is this action valid in the current Vim state?
    */
-  public doesActionApply(vimState: VimState, keysPressed: string[]): boolean {
+  public doesActionApply(vimState: VimState, keysPressed: readonly string[]): boolean {
     if (
       vimState.currentModeIncludingPseudoModes === Mode.OperatorPendingMode &&
       this.actionType === 'command'
@@ -72,7 +72,7 @@ export abstract class BaseAction implements IBaseAction {
   /**
    * Could the user be in the process of doing this action.
    */
-  public couldActionApply(vimState: VimState, keysPressed: string[]): boolean {
+  public couldActionApply(vimState: VimState, keysPressed: readonly string[]): boolean {
     if (
       vimState.currentModeIncludingPseudoModes === Mode.OperatorPendingMode &&
       this.actionType === 'command'
@@ -252,7 +252,7 @@ const actionMap = new Map<Mode, Array<new () => BaseAction>>();
  * If no action could ever match, returns `KeypressState.NoPossibleMatch`.
  */
 export function getRelevantAction(
-  keysPressed: string[],
+  keysPressed: readonly string[],
   vimState: VimState,
 ): BaseAction | KeypressState {
   const possibleActionsForMode = actionMap.get(vimState.currentMode) ?? [];

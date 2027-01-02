@@ -71,21 +71,8 @@ const decimalOrOctalNumberParser: Parser<NumberValue> = regexp(/\d+/).map((x) =>
   return int(Number.parseInt(x, base));
 });
 
-export const floatParser: Parser<FloatValue> = seq(
-  regexp(/\d+\.\d+/).map((x) => Number.parseFloat(x)),
-  alt(string('e'), string('E'))
-    .then(
-      seq(alt(string('+'), string('-')).fallback(undefined), regexp(/\d+/)).map(([sign, _num]) => {
-        const num = Number.parseInt(_num, 10);
-        if (sign === '-') {
-          return -num;
-        }
-        return num;
-      }),
-    )
-    .fallback(0),
-)
-  .map(([num, exp]) => float(num * Math.pow(10, exp)))
+export const floatParser: Parser<FloatValue> = regexp(/\d+\.\d+(?:[eE][+-]?\d+)?/)
+  .map((x) => float(Number.parseFloat(x)))
   .desc('a float');
 
 export const numberParser: Parser<NumberValue> = seq(
@@ -102,13 +89,10 @@ export const numberParser: Parser<NumberValue> = seq(
 
 const stringParser: Parser<StringValue> = alt(
   string('\\')
-    // eslint-disable-next-line id-denylist
-    .then(any.fallback(undefined))
+    .then(any)
     .map((escaped) => {
       // TODO: handle other special chars (:help expr-quote)
-      if (escaped === undefined) {
-        throw VimError.MissingQuote(); // TODO: parameter
-      } else if (escaped === '\\') {
+      if (escaped === '\\') {
         return '\\';
       } else if (escaped === '"') {
         return '"';
@@ -124,18 +108,30 @@ const stringParser: Parser<StringValue> = alt(
 )
   .many()
   .wrap(string('"'), string('"'))
-  .desc('a string')
-  .map((segments) => {
+  .map((segments): StringValue => {
     return { type: 'string', value: segments.join('') };
-  });
+  })
+  .or(unclosedString('"', (text) => VimError.MissingDoubleQuote(text)))
+  .desc('a string');
 
 const literalStringParser: Parser<StringValue> = regexp(/[^']*/)
   .sepBy(string("''"))
   .wrap(string("'"), string("'"))
-  .desc('a literal string')
-  .map((segments) => {
+  .map((segments): StringValue => {
     return { type: 'string', value: segments.join("'") };
+  })
+  .or(unclosedString("'", (text) => VimError.MissingSingleQuote(text)))
+  .desc('a literal string');
+
+/**
+ * Matches a string whose closing quote is missing, which runs to the end of the input, and throws
+ * the error for it: once a quote opens a string, nothing else can parse there
+ */
+function unclosedString(quote: string, error: (text: string) => VimError): Parser<never> {
+  return regexp(new RegExp(`${quote}[^]*`)).map((text) => {
+    throw error(text);
   });
+}
 
 const listParser: Parser<ListExpression> = lazy(() => expressionParser)
   .sepBy(string(',').trim(optWhitespace))

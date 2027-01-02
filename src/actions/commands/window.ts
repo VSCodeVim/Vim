@@ -80,10 +80,7 @@ class MoveToLeftPane extends BaseCommand {
   override isJump = true;
 
   public override async exec(vimState: VimState): Promise<void> {
-    vimState.postponedCodeViewChanges.push({
-      command: 'workbench.action.navigateLeft',
-      args: {},
-    });
+    vimState.postponedCodeViewChanges.push({ command: 'workbench.action.navigateLeft' });
   }
 }
 
@@ -101,10 +98,7 @@ class MoveToRightPane extends BaseCommand {
   override isJump = true;
 
   public override async exec(vimState: VimState): Promise<void> {
-    vimState.postponedCodeViewChanges.push({
-      command: 'workbench.action.navigateRight',
-      args: {},
-    });
+    vimState.postponedCodeViewChanges.push({ command: 'workbench.action.navigateRight' });
   }
 }
 
@@ -122,10 +116,7 @@ class MoveToLowerPane extends BaseCommand {
   override isJump = true;
 
   public override async exec(vimState: VimState): Promise<void> {
-    vimState.postponedCodeViewChanges.push({
-      command: 'workbench.action.navigateDown',
-      args: {},
-    });
+    vimState.postponedCodeViewChanges.push({ command: 'workbench.action.navigateDown' });
   }
 }
 
@@ -143,10 +134,7 @@ class MoveToUpperPane extends BaseCommand {
   override isJump = true;
 
   public override async exec(vimState: VimState): Promise<void> {
-    vimState.postponedCodeViewChanges.push({
-      command: 'workbench.action.navigateUp',
-      args: {},
-    });
+    vimState.postponedCodeViewChanges.push({ command: 'workbench.action.navigateUp' });
   }
 }
 
@@ -163,10 +151,7 @@ class CycleThroughPanes extends BaseCommand {
   override isJump = true;
 
   public override async exec(vimState: VimState): Promise<void> {
-    vimState.postponedCodeViewChanges.push({
-      command: 'workbench.action.navigateEditorGroups',
-      args: {},
-    });
+    vimState.postponedCodeViewChanges.push({ command: 'workbench.action.navigateEditorGroups' });
   }
 }
 
@@ -182,10 +167,7 @@ class VerticalSplit extends BaseCommand {
   }
 
   public override async exec(vimState: VimState): Promise<void> {
-    vimState.postponedCodeViewChanges.push({
-      command: 'workbench.action.splitEditor',
-      args: undefined,
-    });
+    vimState.postponedCodeViewChanges.push({ command: 'workbench.action.splitEditor' });
   }
 }
 
@@ -201,10 +183,7 @@ class OrthogonalSplit extends BaseCommand {
   }
 
   public override async exec(vimState: VimState): Promise<void> {
-    vimState.postponedCodeViewChanges.push({
-      command: 'workbench.action.splitEditorOrthogonal',
-      args: undefined,
-    });
+    vimState.postponedCodeViewChanges.push({ command: 'workbench.action.splitEditorOrthogonal' });
   }
 }
 
@@ -217,10 +196,7 @@ class EvenPaneWidths extends BaseCommand {
   }
 
   public override async exec(vimState: VimState): Promise<void> {
-    vimState.postponedCodeViewChanges.push({
-      command: 'workbench.action.evenEditorWidths',
-      args: {},
-    });
+    vimState.postponedCodeViewChanges.push({ command: 'workbench.action.evenEditorWidths' });
   }
 }
 
@@ -233,10 +209,7 @@ class IncreasePaneWidth extends BaseCommand {
   }
 
   public override async exec(vimState: VimState): Promise<void> {
-    vimState.postponedCodeViewChanges.push({
-      command: 'workbench.action.increaseViewWidth',
-      args: {},
-    });
+    vimState.postponedCodeViewChanges.push({ command: 'workbench.action.increaseViewWidth' });
   }
 }
 
@@ -249,10 +222,7 @@ class DecreasePaneWidth extends BaseCommand {
   }
 
   public override async exec(vimState: VimState): Promise<void> {
-    vimState.postponedCodeViewChanges.push({
-      command: 'workbench.action.decreaseViewWidth',
-      args: {},
-    });
+    vimState.postponedCodeViewChanges.push({ command: 'workbench.action.decreaseViewWidth' });
   }
 }
 
@@ -265,10 +235,7 @@ class IncreasePaneHeight extends BaseCommand {
   }
 
   public override async exec(vimState: VimState): Promise<void> {
-    vimState.postponedCodeViewChanges.push({
-      command: 'workbench.action.increaseViewHeight',
-      args: {},
-    });
+    vimState.postponedCodeViewChanges.push({ command: 'workbench.action.increaseViewHeight' });
   }
 }
 
@@ -281,10 +248,7 @@ class DecreasePaneHeight extends BaseCommand {
   }
 
   public override async exec(vimState: VimState): Promise<void> {
-    vimState.postponedCodeViewChanges.push({
-      command: 'workbench.action.decreaseViewHeight',
-      args: {},
-    });
+    vimState.postponedCodeViewChanges.push({ command: 'workbench.action.decreaseViewHeight' });
   }
 }
 
