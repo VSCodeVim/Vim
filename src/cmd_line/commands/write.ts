@@ -1,5 +1,5 @@
 // eslint-disable-next-line id-denylist
-import { all, alt, optWhitespace, Parser, seq, string } from 'parsimmon';
+import { all, alt, optWhitespace, Parser, regexp, seq, string } from 'parsimmon';
 import * as path from 'path';
 import * as fs from 'platform/fs';
 import * as vscode from 'vscode';
@@ -14,6 +14,8 @@ export type IWriteCommandArguments = {
   bang: boolean;
   opt: FileOpt;
   bgWrite: boolean;
+  /** Set by `:noautocmd`: save without formatting or other save participants */
+  noautocmd?: boolean;
   file?: string;
   cmd?: string;
 };
@@ -39,6 +41,13 @@ export class WriteCommand extends ExCommand {
     ).fallback({}),
   ).map(([bang, opt, other]) => new WriteCommand({ bang, opt, bgWrite: true, ...other }));
 
+  // Implements `:noautocmd w[rite]`. note that commands after `:noautocmd` are not supported yet
+  public static readonly noautocmdParser: Parser<WriteCommand> = optWhitespace
+    .then(regexp(/w(r(i(te?)?)?)?(?![a-z])/))
+    .then(optWhitespace)
+    .then(WriteCommand.argParser)
+    .map((command) => new WriteCommand({ ...command.arguments, noautocmd: true }));
+
   public readonly arguments: IWriteCommandArguments;
 
   constructor(args: IWriteCommandArguments) {
@@ -51,7 +60,13 @@ export class WriteCommand extends ExCommand {
 
     // If the file isn't on disk because it's brand new or on a remote file system, let VS Code handle it
     if (vimState.document.isUntitled || vimState.document.uri.scheme !== 'file') {
-      await this.background(vscode.commands.executeCommand('workbench.action.files.save'));
+      await this.background(vscode.commands.executeCommand(this.saveCommandId()));
+      return;
+    }
+
+    if (this.arguments.noautocmd && this.arguments.file) {
+      // saveAs() runs save participants, so refuse rather than format anyway
+      StatusBar.setText(vimState, ':noautocmd write {file} is not yet supported', true);
       return;
     }
 
@@ -139,14 +154,21 @@ export class WriteCommand extends ExCommand {
 
     // Fixes https://github.com/VSCodeVim/Vim/issues/9883
     const shouldRunFormatDocSinceExpectedAndWontBeDoneBySave =
+      !this.arguments.noautocmd &&
       !vimState.document.isDirty &&
       configuration?.getConfiguration('editor')?.get<boolean>('formatOnSave');
     if (shouldRunFormatDocSinceExpectedAndWontBeDoneBySave) {
       await vscode.commands.executeCommand('editor.action.formatDocument');
     }
 
+    // TextDocument.save() always runs save participants, so :noautocmd needs the VS Code command,
+    // which acts on the active editor
+    const saved: Thenable<boolean> = this.arguments.noautocmd
+      ? vscode.commands.executeCommand(this.saveCommandId()).then(() => !vimState.document.isDirty)
+      : vimState.document.save();
+
     await this.background(
-      vimState.document.save().then((success) => {
+      saved.then((success) => {
         if (success) {
           StatusBar.setText(
             vimState,
@@ -160,6 +182,12 @@ export class WriteCommand extends ExCommand {
         }
       }),
     );
+  }
+
+  private saveCommandId(): string {
+    return this.arguments.noautocmd
+      ? 'workbench.action.files.saveWithoutFormatting'
+      : 'workbench.action.files.save';
   }
 
   /**

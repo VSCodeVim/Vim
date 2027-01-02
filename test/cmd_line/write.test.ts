@@ -75,6 +75,25 @@ suite('Write command (:w)', () => {
       assertEqualLines(['test content']);
     });
   });
+  suite(':noautocmd', () => {
+    for (const command of ['noa w', 'noautocmd write']) {
+      test(`:${command} saves without formatting`, async () => {
+        const spy = sinon.spy(vscode.commands, 'executeCommand');
+        try {
+          await typeHelloWorld();
+          await new ExCommandLine(command, modeHandler.vimState.currentMode).run(
+            modeHandler.vimState,
+          );
+
+          assert.ok(spy.calledWith('workbench.action.files.saveWithoutFormatting'));
+          assert.ok(spy.neverCalledWith('editor.action.formatDocument'));
+        } finally {
+          spy.restore();
+        }
+      });
+    }
+  });
+
   suite('Tab Groups API - diff view preservation', () => {
     let showTextDocumentStub: sinon.SinonStub;
     let tabGroupsStub: sinon.SinonStub;
