@@ -1,4 +1,4 @@
-import { Position, TextDocument } from 'vscode';
+import { Position, Selection, TextDocument } from 'vscode';
 import { Logger } from '../../util/logger';
 import { Cursor, ReadonlyCursor } from './cursor';
 
@@ -69,6 +69,26 @@ export class Cursors implements Iterable<Cursor> {
     }
 
     this.cursors = [...map.values()];
+  }
+
+  /**
+   * Replaces every cursor with one for each of VS Code's `selections`. A cursor at the same place
+   * as an existing one keeps that one's `desiredColumn`, so a selection change that doesn't move
+   * it, like adding another cursor, doesn't lose it.
+   */
+  public setFromSelections(selections: readonly Selection[]): void {
+    const oldCursors = this.cursors;
+    this.set(
+      selections.map(({ anchor, active }) => {
+        // A backward selection includes the character at its anchor, which a cursor's start doesn't
+        const cursor = new Cursor(anchor.isAfter(active) ? anchor.getLeft() : anchor, active);
+        const oldCursor = oldCursors.find((c) => c.equals(cursor));
+        if (oldCursor) {
+          cursor.desiredColumn = oldCursor.desiredColumn;
+        }
+        return cursor;
+      }),
+    );
   }
 
   /**

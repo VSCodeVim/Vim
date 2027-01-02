@@ -146,18 +146,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
       return;
     }
 
-    if (
-      !this.vimState.cursorStartPosition.isEqual(selections[0].anchor) ||
-      !this.vimState.cursorStopPosition.isEqual(selections[0].active)
-    ) {
-      this.vimState.desiredColumn = selections[0].active.character;
-    }
-
-    this.vimState.cursors.set(
-      selections.map(({ active, anchor }) =>
-        active.isBefore(anchor) ? new Cursor(anchor.getLeft(), active) : new Cursor(anchor, active),
-      ),
-    );
+    this.vimState.cursors.setFromSelections(selections);
   }
 
   /**
@@ -221,16 +210,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
         allowedModes.push(Mode.Insert, Mode.Replace);
       }
       // Number of selections changed, make sure we know about all of them still
-      this.vimState.cursors.set(
-        e.textEditor.selections.map(
-          (sel) =>
-            new Cursor(
-              // Adjust the cursor positions because cursors & selections don't match exactly
-              sel.anchor.isAfter(sel.active) ? sel.anchor.getLeft() : sel.anchor,
-              sel.active,
-            ),
-        ),
-      );
+      this.vimState.cursors.setFromSelections(e.textEditor.selections);
       if (
         e.selections.some((s) => !s.anchor.isEqual(s.active)) &&
         allowedModes.includes(this.vimState.currentMode)
@@ -340,7 +320,6 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
           }`,
         );
         this.vimState.cursor = Cursor.fromSelection(selection);
-        this.vimState.desiredColumn = selection.active.character;
         this.updateView({ drawSelection: false, revealRange: false });
       }
       return;
@@ -374,7 +353,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
 
       this.vimState.cursorStopPosition = newPosition;
       this.vimState.cursorStartPosition = newPosition;
-      this.vimState.desiredColumn = newPosition.character;
+      this.vimState.cursor.desiredColumn = newPosition.character;
 
       // start visual mode?
       if (
@@ -869,16 +848,17 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     const preservesDesiredColumn =
       action instanceof BaseOperator && !ranAction ? true : action.preservesDesiredColumn;
     if (!preservesDesiredColumn) {
-      if (action instanceof BaseMovement) {
-        // We check !operator here because e.g. d$ should NOT set the desired column to EOL.
-        if (action instanceof MoveLineEnd && !recordedState.operator) {
-          this.vimState.desiredColumn = Number.POSITIVE_INFINITY;
-        } else {
-          this.vimState.desiredColumn = this.vimState.cursorStopPosition.character;
+      for (const cursor of this.vimState.cursors) {
+        if (action instanceof BaseMovement) {
+          // We check !operator here because e.g. d$ should NOT set the desired column to EOL.
+          cursor.desiredColumn =
+            action instanceof MoveLineEnd && !recordedState.operator
+              ? Number.POSITIVE_INFINITY
+              : cursor.stop.character;
+        } else if (this.vimState.currentMode !== Mode.VisualBlock) {
+          // TODO: explain why not VisualBlock
+          cursor.desiredColumn = cursor.stop.character;
         }
-      } else if (this.vimState.currentMode !== Mode.VisualBlock) {
-        // TODO: explain why not VisualBlock
-        this.vimState.desiredColumn = this.vimState.cursorStopPosition.character;
       }
     }
 
@@ -914,7 +894,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
           // The command ran in Normal mode, so collapse the cursors like Normal mode does below.
           // Otherwise motions like `G` and `gg` leave a selection behind in Insert mode.
           this.vimState.cursors.set(
-            this.vimState.cursors.all.map((cursor) => Cursor.atPosition(cursor.stop)),
+            this.vimState.cursors.all.map((cursor) => cursor.withNewStart(cursor.stop)),
           );
           await this.setCurrentMode(Mode.Insert);
         } else {
@@ -957,7 +937,7 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     // If we're in Normal mode, collapse each cursor down to one character
     if (this.currentMode === Mode.Normal) {
       this.vimState.cursors.set(
-        this.vimState.cursors.all.map((cursor) => Cursor.atPosition(cursor.stop)),
+        this.vimState.cursors.all.map((cursor) => cursor.withNewStart(cursor.stop)),
       );
     }
 

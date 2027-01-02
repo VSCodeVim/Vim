@@ -28,7 +28,7 @@ export abstract class BaseAction implements IBaseAction {
   public multicursorIndex: number | undefined;
 
   /**
-   * Whether we should change `vimState.desiredColumn`
+   * Whether this action leaves each cursor's `desiredColumn` as it is, as `j` and `k` do
    */
   public readonly preservesDesiredColumn: boolean = false;
 
@@ -213,18 +213,18 @@ export abstract class BaseCommand extends BaseAction {
 
     const resultingCursors: Cursor[] = [];
 
-    for (const [index, { start, stop }] of cursorsToIterateOver.entries()) {
+    for (const [index, cursor] of cursorsToIterateOver.entries()) {
       this.multicursorIndex = index;
       vimState.recordedState.transformer.cursorIndex = index;
 
-      vimState.cursorStopPosition = stop;
-      vimState.cursorStartPosition = start;
+      // The command works on the primary cursor
+      vimState.cursor = cursor;
 
       for (let j = 0; j < timesToRepeat; j++) {
         await this.exec(vimState);
       }
 
-      resultingCursors.push(new Cursor(vimState.cursorStartPosition, vimState.cursorStopPosition));
+      resultingCursors.push(vimState.cursor);
     }
 
     vimState.cursors.set(resultingCursors);
