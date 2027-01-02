@@ -234,23 +234,23 @@ export function statusBarCommandText(vimState: VimState): string {
       }
       const lines = end.line - start.line + 1;
       if (lines > 1) {
-        return `${lines} ${vimState.recordedState.pendingCommandString}`;
+        return `${lines} ${vimState.recordedState.visualCommandString}`;
       } else {
         const chars = Math.max(end.character - start.character, 1) + (wentOverEOL ? 1 : 0);
-        return `${chars} ${vimState.recordedState.pendingCommandString}`;
+        return `${chars} ${vimState.recordedState.visualCommandString}`;
       }
     }
     case Mode.VisualLine:
       return `${
         Math.abs(vimState.cursorStopPosition.line - vimState.cursorStartPosition.line) + 1
-      } ${vimState.recordedState.pendingCommandString}`;
+      } ${vimState.recordedState.visualCommandString}`;
     case Mode.VisualBlock: {
       const lines =
         Math.abs(vimState.cursorStopPosition.line - vimState.cursorStartPosition.line) + 1;
       const chars =
         Math.abs(vimState.cursorStopPosition.character - vimState.cursorStartPosition.character) +
         1;
-      return `${lines}x${chars} ${vimState.recordedState.pendingCommandString}`;
+      return `${lines}x${chars} ${vimState.recordedState.visualCommandString}`;
     }
     case Mode.Insert:
     case Mode.Replace:
