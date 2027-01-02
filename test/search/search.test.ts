@@ -86,6 +86,27 @@ suite('Search (/ and ?)', () => {
     end: ['one |(two) three'],
   });
 
+  newTest({
+    title: 'Search treats parentheses as literal characters',
+    start: ['|', 'something(a)'],
+    keysPressed: '/something(a)\n',
+    end: ['', '|something(a)'],
+  });
+
+  newTest({
+    title: 'Search treats + as a literal character',
+    start: ['|', 'ab a+'],
+    keysPressed: '/a+\n',
+    end: ['', 'ab |a+'],
+  });
+
+  newTest({
+    title: 'Search treats \(...\) as a group',
+    start: ['|', 'somethinga something(a)'],
+    keysPressed: '/something\\(a\\)\n',
+    end: ['', '|somethinga something(a)'],
+  });
+
   /**
    * The escaped `/` and `?` the next tests are necessary because otherwise they denote a search offset.
    */

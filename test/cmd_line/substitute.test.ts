@@ -501,7 +501,7 @@ suite('Basic substitute', () => {
       newTest({
         title: '\\1 capture group',
         start: ['|she sells seashells by the seashore'],
-        keysPressed: sub('s(\\S*)', '(\\1)', { flags: 'g' }),
+        keysPressed: sub('s\\(\\S*\\)', '(\\1)', { flags: 'g' }),
         end: ['|(he) (ells) (eashells) by the (eashore)'],
       });
     });
@@ -509,7 +509,7 @@ suite('Basic substitute', () => {
     newTest({
       title: 'Replace new line',
       start: ['|one two', 'three', 'one two', 'four', 'one two', 'three'],
-      keysPressed: sub('(two)\\n(three)', '\\1 \\2', { lineRange: '%' }),
+      keysPressed: sub('\\(two\\)\\n\\(three\\)', '\\1 \\2', { lineRange: '%' }),
       // TODO: Cursor position is wrong
       end: ['one two three', 'one two', '|four', 'one two three'],
     });

@@ -252,6 +252,17 @@ export class Pattern {
               return '\\b';
             } else if (escaped === 'n') {
               return '\\r?\\n';
+            } else if (
+              escaped === '(' ||
+              escaped === ')' ||
+              escaped === '{' ||
+              escaped === '}' ||
+              escaped === '+' ||
+              escaped === '|'
+            ) {
+              return escaped;
+            } else if (escaped === '?' || escaped === '=') {
+              return '?';
             }
             return '\\' + escaped;
           }),
@@ -266,6 +277,8 @@ export class Pattern {
           .many()
           .wrap(string('['), string(']'))
           .map((result) => '[' + result.join('') + ']'),
+        // These are literal characters in Vim's magic mode, but JS regex operators
+        oneOf('(){|+?').map((char) => '\\' + char),
         noneOf(delimiter),
       ).many(),
       string(delimiter).fallback(undefined),
