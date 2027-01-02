@@ -282,4 +282,114 @@ suite('Record and execute a macro', () => {
       end: ['one', 'two', '|three'],
     });
   });
+
+  suite('Macros are still there after a restart', () => {
+    newTest({
+      title: '`@a`, then `@@`',
+      start: ['|foo = 1', "bar = 'a'", 'foobar = foo + bar'],
+      steps: [
+        {
+          keysPressed: 'qaA;<Esc>Ivar <Esc>qj',
+          end: ['var foo = 1;', "bar| = 'a'", 'foobar = foo + bar'],
+        },
+        {
+          reloadRegisters: true,
+          keysPressed: '@aj@@',
+          end: ['var foo = 1;', "var bar = 'a';", 'var| foobar = foo + bar;'],
+        },
+      ],
+    });
+
+    newTest({
+      title: 'With counts, operators, text objects and a search',
+      start: ['|one (two) three four', 'one (two) three four'],
+      steps: [
+        {
+          keysPressed: 'qa' + 'ci(' + 'new' + '<Esc>' + '/three\n' + 'd2w' + '0q',
+          end: ['|one (new) ', 'one (two) three four'],
+        },
+        { reloadRegisters: true, keysPressed: 'j@a', end: ['one (new) ', '|one (new) '] },
+      ],
+    });
+
+    newTest({
+      title: 'With an Ex command',
+      start: ['|old old', 'old old'],
+      steps: [
+        { keysPressed: 'qa' + ':s/old/new/g\n' + 'q', end: ['|new new', 'old old'] },
+        { reloadRegisters: true, keysPressed: 'j@a', end: ['new new', '|new new'] },
+      ],
+    });
+
+    newTest({
+      title: 'With corrections and arrow keys while inserting',
+      start: ['o|ne two three', 'four five six'],
+      steps: [
+        {
+          keysPressed: 'qk' + 'A' + ' tpyo' + '<left><BS><left>y' + '<Esc>' + 'q' + 'j0',
+          end: ['one two three typo', '|four five six'],
+        },
+        {
+          reloadRegisters: true,
+          keysPressed: '@k',
+          end: ['one two three typo', 'four five six t|ypo'],
+        },
+      ],
+    });
+
+    newTest({
+      title: 'With a count, until a motion fails',
+      start: ['1. |one', '2. two', '3. three', '4. four'],
+      steps: [
+        {
+          keysPressed: 'qa0f.r)w~jq',
+          end: ['1) One', '2. t|wo', '3. three', '4. four'],
+        },
+        {
+          reloadRegisters: true,
+          keysPressed: '9@a',
+          end: ['1) One', '2) Two', '3) Three', '|4) Four'],
+        },
+      ],
+    });
+
+    newTest({
+      title: 'Keys are not remapped a second time',
+      remaps: ['nnoremap j k', 'nnoremap k j'],
+      start: ['|one', 'two', 'three'],
+      steps: [
+        { keysPressed: 'qa' + 'kx' + 'q', end: ['one', '|wo', 'three'] },
+        { reloadRegisters: true, keysPressed: '@a', end: ['one', 'wo', '|hree'] },
+      ],
+    });
+
+    newTest({
+      title: '`qA` appends',
+      start: ['|one', 'two'],
+      steps: [
+        { keysPressed: 'qa' + 'x' + 'q', end: ['|ne', 'two'] },
+        { reloadRegisters: true, keysPressed: 'qA' + 'A!<Esc>' + 'q', end: ['ne|!', 'two'] },
+        { reloadRegisters: true, keysPressed: 'j0' + '@a', end: ['ne!', 'wo|!'] },
+      ],
+    });
+
+    newTest({
+      title: 'After more than one restart',
+      start: ['|one', 'two', 'three'],
+      steps: [
+        { keysPressed: 'qa' + 'ix <Esc>j0' + 'q', end: ['x one', '|two', 'three'] },
+        { reloadRegisters: true, keysPressed: '@a', end: ['x one', 'x two', '|three'] },
+        { reloadRegisters: true, keysPressed: '@a', end: ['x one', 'x two', '|x three'] },
+      ],
+    });
+
+    newTest({
+      title: 'Can be put',
+      start: ['|one'],
+      steps: [
+        { keysPressed: 'qa' + 'x' + 'q', end: ['|ne'] },
+        { reloadRegisters: true, keysPressed: '"ap', end: ['n|xe'] },
+      ],
+    });
+  });
 });

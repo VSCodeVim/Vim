@@ -1,7 +1,9 @@
 import { mkdirAsync, readFileAsync, writeFileAsync } from 'platform/fs';
+import type { SerializedAction } from '../actions/types';
 import { Globals } from '../globals';
 import { Logger } from '../util/logger';
 import { RecordedState } from './../state/recordedState';
+import { SavedAction } from './../state/savedAction';
 import { VimState } from './../state/vimState';
 import { Clipboard } from './../util/clipboard';
 
@@ -9,7 +11,12 @@ import { Clipboard } from './../util/clipboard';
  * This is included in the register file.
  * Whenever the format saved to disk changes, so should this.
  */
-const REGISTER_FORMAT_VERSION = '1.0';
+const REGISTER_FORMAT_VERSION = '1.1';
+
+/**
+ * Versions that can be read. Version 1.0 had no way to save macros, but its text is the same.
+ */
+const READABLE_REGISTER_FORMAT_VERSIONS = ['1.0', REGISTER_FORMAT_VERSION];
 
 /**
  * There are two different modes of copy/paste in Vim - copy by character
@@ -29,6 +36,13 @@ export interface IRegisterContent {
   text: RegisterContent;
   registerMode: RegisterMode;
 }
+
+/**
+ * How the content of a register is saved to disk.
+ */
+type SavedRegisterContent = { registerMode: RegisterMode } & (
+  { text: string } | { macro: SerializedAction[] }
+);
 
 export class Register {
   private static readonly specialRegisters: readonly string[] = [
@@ -335,11 +349,24 @@ export class Register {
 
   public static async saveToDisk(supportNode: boolean): Promise<void> {
     if (supportNode) {
-      const serializableRegisters = new Array<[string, IRegisterContent[]]>();
-      for (const [key, contentByCursor] of Register.registers) {
-        if (!contentByCursor.some((content) => content instanceof RecordedState)) {
-          serializableRegisters.push([key, contentByCursor]);
+      const serializableRegisters = new Array<[string, SavedRegisterContent[]]>();
+      for (const [name, contentByCursor] of Register.registers) {
+        // Not macros, though `.` and `:` hold a RecordedState too
+        if (
+          Register.isReadOnlyRegister(name) &&
+          contentByCursor.some(({ text }) => text instanceof RecordedState)
+        ) {
+          continue;
         }
+
+        serializableRegisters.push([
+          name,
+          contentByCursor.map(({ text, registerMode }) =>
+            text instanceof RecordedState
+              ? { registerMode, macro: text.actionsRun.map((action) => action.serialize()) }
+              : { registerMode, text },
+          ),
+        ]);
       }
       const path = await import('path');
       // VS Code doesn't create the extension's global storage directory
@@ -374,16 +401,44 @@ export class Register {
       }
 
       try {
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        const parsed = JSON.parse(savedRegisters);
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-        if (parsed.version === REGISTER_FORMAT_VERSION) {
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access
-          Register.registers = new Map(parsed.registers);
+        const { version, registers } = JSON.parse(savedRegisters) as {
+          version: string;
+          registers: Array<[string, Array<SavedRegisterContent | null>]>;
+        };
+        if (READABLE_REGISTER_FORMAT_VERSIONS.includes(version)) {
+          for (const [name, savedByCursor] of registers) {
+            const contentByCursor: IRegisterContent[] = [];
+            for (const [index, saved] of savedByCursor.entries()) {
+              // JSON has `null` for cursors without content
+              const content = saved ? Register.deserialize(name, saved) : undefined;
+              if (content) {
+                contentByCursor[index] = content;
+              }
+            }
+            if (contentByCursor.length > 0) {
+              Register.registers.set(name, contentByCursor);
+            }
+          }
         }
       } catch (err) {
         Logger.warn(`Failed to parse registers. path=${registersPath} err=${err}.`);
       }
     }
+  }
+
+  private static deserialize(
+    name: string,
+    saved: SavedRegisterContent,
+  ): IRegisterContent | undefined {
+    const { registerMode } = saved;
+    if ('macro' in saved) {
+      const macro = new RecordedState();
+      macro.registerName = name;
+      macro.actionsRun = saved.macro.map((action) => new SavedAction(action));
+      return { registerMode, text: macro };
+    }
+
+    // Version 1.0 saved macros as objects that can't be run
+    return typeof saved.text === 'string' ? { registerMode, text: saved.text } : undefined;
   }
 }

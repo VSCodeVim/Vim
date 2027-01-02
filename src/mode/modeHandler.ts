@@ -22,6 +22,7 @@ import { isGlobalMark } from '../history/historyTracker';
 import { Jump } from '../jumps/jump';
 import { globalState } from '../state/globalState';
 import { RemapState } from '../state/remapState';
+import { SavedAction } from '../state/savedAction';
 import { StatusBar } from '../statusBar';
 import { IModeHandler, executeTransformations } from '../transformations/execute';
 import { ReplayActions } from '../transformations/transformations';
@@ -1199,7 +1200,17 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     let recordedState = new RecordedState();
     this.vimState.recordedState = recordedState;
 
-    for (const action of recordedMacro.actionsRun) {
+    for (const recordedAction of recordedMacro.actionsRun) {
+      const action =
+        recordedAction instanceof SavedAction ? this.restoreAction(recordedAction) : recordedAction;
+      if (action === undefined) {
+        // For instance, the plugin or setting this key belongs to has been turned off since
+        Logger.warn(`Stopped a macro: no action for ${recordedAction.keysPressed.join('')}`);
+        this.vimState.recordedState = new RecordedState();
+        this.lastMovementFailed = true;
+        break;
+      }
+
       const originalLocation = Jump.fromStateNow(this.vimState);
 
       this.vimState.cursorsInitialState = this.vimState.cursors.snapshot();
@@ -1227,6 +1238,23 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
 
     this.vimState.dotCommandStatus = DotCommandStatus.Finished;
     this.vimState.cursorsInitialState = this.vimState.cursors.snapshot();
+  }
+
+  /**
+   * @returns the action that a saved macro's keys stand for in the current mode. This doesn't go
+   * through the remappers, since a macro consists of the actions its remaps led to.
+   */
+  private restoreAction(savedAction: SavedAction): BaseAction | undefined {
+    const { keysPressed, insertion } = savedAction.serialize();
+    const action = insertion
+      ? DocumentContentChangeAction.deserialize(insertion)
+      : getRelevantAction(keysPressed, this.vimState);
+    if (!(action instanceof BaseAction)) {
+      return undefined;
+    }
+
+    action.keysPressed = keysPressed;
+    return action;
   }
 
   private updateSearchHighlights(showHighlights: boolean) {

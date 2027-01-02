@@ -18,7 +18,13 @@ import { globalState } from '../src/state/globalState';
 import { StatusBar } from '../src/statusBar';
 import { TextEditor } from '../src/textEditor';
 import { timers } from '../src/util/timers';
-import { openNewFile, reloadConfiguration, saveConfig, testEol } from './testUtils';
+import {
+  openNewFile,
+  reloadConfiguration,
+  reloadRegisters,
+  saveConfig,
+  testEol,
+} from './testUtils';
 
 /**
  * What to check after a step's keys are handled.
@@ -52,6 +58,8 @@ type StepBody = Expectation & {
 
 type Step = StepBody & {
   title?: string;
+  /** Before pressing the keys, save the registers to disk and load them, like a restart does */
+  reloadRegisters?: boolean;
 };
 
 type TestBase = {
@@ -682,6 +690,10 @@ async function runSteps(testObj: TestObject): Promise<ModeHandler> {
     for (const [index, step] of steps.entries()) {
       const label =
         steps.length === 1 ? '' : `Step ${index}${step.title ? ` "${step.title}"` : ''}: `;
+
+      if (step.reloadRegisters) {
+        await reloadRegisters();
+      }
 
       await modeHandler.handleMultipleKeyEvents(tokenizeKeySequence(step.keysPressed), false);
       // Let calls made without awaiting finish; keys buffered waiting for the timeout stay buffered

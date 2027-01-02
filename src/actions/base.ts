@@ -4,7 +4,7 @@ import { Notation } from '../configuration/notation';
 import { configuration } from './../configuration/configuration';
 import { Mode } from './../mode/mode';
 import { VimState } from './../state/vimState';
-import { ActionType, IBaseAction } from './types';
+import { ActionType, IBaseAction, SerializedAction } from './types';
 
 export abstract class BaseAction implements IBaseAction {
   abstract readonly actionType: ActionType;
@@ -148,6 +148,10 @@ export abstract class BaseAction implements IBaseAction {
 
   public toString(): string {
     return this.keys.join('');
+  }
+
+  public serialize(): SerializedAction {
+    return { keysPressed: this.keysPressed };
   }
 
   private static is2DArray<T>(x: readonly T[] | readonly T[][]): x is readonly T[][] {

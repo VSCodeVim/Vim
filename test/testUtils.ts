@@ -316,6 +316,16 @@ export async function cleanUpWorkspace(): Promise<void> {
   );
 }
 
+/**
+ * Saves the registers to disk and loads them again, as happens when VS Code restarts
+ */
+export async function reloadRegisters(): Promise<void> {
+  Globals.extensionStoragePath = getTestTempDir();
+  await Register.saveToDisk(true);
+  await Register.loadFromDisk(true);
+  globalState.lastInvokedMacro = undefined;
+}
+
 export async function reloadConfiguration(config: IConfiguration) {
   Globals.mockConfiguration = config;
 
