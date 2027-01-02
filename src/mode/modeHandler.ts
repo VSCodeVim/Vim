@@ -496,6 +496,9 @@ export class ModeHandler implements vscode.Disposable, IModeHandler {
     const oldMode = this.vimState.currentMode;
     const oldFullMode = this.vimState.currentModeIncludingPseudoModes;
     const oldStatusBarText = StatusBar.getText();
+    if (!this.remapState.isCurrentlyPerformingRemapping) {
+      StatusBar.onUserKey();
+    }
     const oldWaitingForAnotherActionKey = this.vimState.recordedState.waitingForAnotherActionKey;
 
     let handledAsRemap = false;

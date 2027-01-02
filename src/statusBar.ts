@@ -15,7 +15,12 @@ class StatusBarImpl implements vscode.Disposable {
   private previousMode: Mode | undefined = undefined;
   private showingDefaultMessage = true;
 
-  public lastMessageTime: Date | undefined;
+  /**
+   * Whether the message being shown was written since the user's last key. Scrolling the viewport
+   * doesn't clear such a message, since the command that wrote it likely caused the scroll too,
+   * like `n` jumping to a match off screen, which reports `match 2 of 5`.
+   */
+  private messageIsFromLastKey = false;
 
   constructor() {
     this.statusBarItem = vscode.window.createStatusBarItem(
@@ -78,7 +83,7 @@ class StatusBarImpl implements vscode.Disposable {
 
     this.previousMode = vimState.currentMode;
     this.showingDefaultMessage = false;
-    this.lastMessageTime = new Date();
+    this.messageIsFromLastKey = true;
   }
 
   public displayError(vimState: VimState, error: VimError) {
@@ -119,6 +124,22 @@ class StatusBarImpl implements vscode.Disposable {
     StatusBar.setText(vimState, text.join(' '));
 
     this.showingDefaultMessage = true;
+    this.messageIsFromLastKey = false;
+  }
+
+  /**
+   * Call when the user presses a key (not one typed by a remap), so that from now on scrolling
+   * clears the message being shown.
+   */
+  public onUserKey() {
+    this.messageIsFromLastKey = false;
+  }
+
+  /**
+   * Whether scrolling the viewport now should clear the message being shown.
+   */
+  public get shouldClearOnScroll(): boolean {
+    return !this.showingDefaultMessage && !this.messageIsFromLastKey;
   }
 
   private updateColor(mode: Mode) {

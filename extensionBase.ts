@@ -304,18 +304,18 @@ export async function activate(context: vscode.ExtensionContext, handleLocal: bo
     context,
     vscode.window.onDidChangeTextEditorVisibleRanges,
     async (e: vscode.TextEditorVisibleRangesChangeEvent) => {
-      if (e.textEditor !== vscode.window.activeTextEditor) {
+      // Scrolling the viewport clears any status bar message, even errors, unless the message was
+      // written since the user's last key: then the scroll likely came from the same command.
+      // (Vim clears even then if the mouse scrolled, but we can't tell a mouse scroll apart from
+      // the command's own; Neovim keeps the message for any scroll.)
+      // Check again once the queue reaches this task, since a command still running may write one.
+      if (e.textEditor !== vscode.window.activeTextEditor || !StatusBar.shouldClearOnScroll) {
         return;
       }
       taskQueue.enqueueTask(async () => {
-        // Scrolling the viewport clears any status bar message, even errors.
         const mh = await getAndUpdateModeHandler();
-        if (mh && StatusBar.lastMessageTime) {
-          // TODO: Using the time elapsed works most of the time, but is a bit of a hack
-          const timeElapsed = Date.now() - Number(StatusBar.lastMessageTime);
-          if (timeElapsed > 100) {
-            StatusBar.clear(mh.vimState, true);
-          }
+        if (mh && StatusBar.shouldClearOnScroll) {
+          StatusBar.clear(mh.vimState, true);
         }
       });
     },
